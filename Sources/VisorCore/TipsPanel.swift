@@ -4,7 +4,9 @@ import Foundation
 /// Line 1 is the title with Got it and x; under it "web-shop · <next step>" on one or
 /// two lines, so the title keeps its room and the step is never cut short.
 public struct TipRow: Equatable, Sendable, Identifiable {
-    /// Characters of "project · step" that fit one line at the step's size (about 363 pt at 10 pt).
+    /// Width in points of "project · step" lines (about 363 pt at 10 pt, a little kept spare).
+    public static let stepWidth = 360.0
+    /// Without a measure: characters that surely fit one line.
     static let charsPerLine = 70
     static let maxProject = 16
     public let tip: Tip
@@ -12,18 +14,24 @@ public struct TipRow: Equatable, Sendable, Identifiable {
     public let project: String
     /// "Claude Code" or "Copilot CLI", for the agent mark.
     public let agentName: String
-    /// 1 or 2: lines the project and the next step take.
+    /// 1 or 2: lines the project and the next step take, so a one-line step leaves no gap.
     public let stepLines: Int
     public var id: String { tip.id }
     /// Title, spacing and the step lines.
     public var height: Double { TipsPanel.tipTitle + TipsPanel.tipSpacing + Double(stepLines) * TipsPanel.tipStep }
 
-    init(_ tip: Tip) {
+    /// The line text the step row draws.
+    public var stepText: String { project + " · " + tip.step }
+
+    /// `width` measures text at the step's font (points); without it, a character count.
+    init(_ tip: Tip, width: ((String) -> Double)? = nil) {
         self.tip = tip
         let name = (tip.project as NSString).lastPathComponent
         project = name.count > Self.maxProject ? String(name.prefix(Self.maxProject - 1)) + "…" : name
         agentName = tip.agent == .copilot ? "Copilot CLI" : "Claude Code"
-        stepLines = (project.count + 3 + tip.step.count) > Self.charsPerLine ? 2 : 1
+        let text = project + " · " + tip.step
+        let fits = width.map { $0(text) <= Self.stepWidth } ?? (text.count <= Self.charsPerLine)
+        stepLines = fits ? 1 : 2
     }
 }
 
@@ -134,10 +142,12 @@ public struct TipsPanel: Equatable, Sendable {
     }
 
     /// Nil when there is nothing to show: no visible tip and no skills.
-    public static func make(tips: [Tip], state: TipsState, skills: SkillSection?, now: Date, calendar: Calendar) -> TipsPanel? {
+    /// `width` measures a step line at its font (`TipRow.stepWidth`); nil counts characters.
+    public static func make(tips: [Tip], state: TipsState, skills: SkillSection?, now: Date, calendar: Calendar,
+                            width: ((String) -> Double)? = nil) -> TipsPanel? {
         let visible = TipRules.visible(tips, state: state, now: now)
         guard !visible.isEmpty || skills != nil else { return nil }
-        return TipsPanel(rows: visible.map(TipRow.init), skills: skills)
+        return TipsPanel(rows: visible.map { TipRow($0, width: width) }, skills: skills)
     }
 }
 
@@ -150,9 +160,10 @@ public struct TipsPublisher: Sendable {
     public init() {}
 
     /// `.some(panel)` (possibly `.some(nil)`: nothing to show) when it changed, else nil.
-    public mutating func update(tips: [Tip], state: TipsState, skills: SkillSection?, now: Date, calendar: Calendar) -> TipsPanel?? {
+    public mutating func update(tips: [Tip], state: TipsState, skills: SkillSection?, now: Date, calendar: Calendar,
+                                width: ((String) -> Double)? = nil) -> TipsPanel?? {
         _ = feed.update(tips)
-        let panel = TipsPanel.make(tips: tips, state: state, skills: skills, now: now, calendar: calendar)
+        let panel = TipsPanel.make(tips: tips, state: state, skills: skills, now: now, calendar: calendar, width: width)
         if let last, last == panel { return nil }
         last = .some(panel)
         return .some(panel)
@@ -176,8 +187,15 @@ public enum TipSources {
     /// One `ProjectSignals` per cwd with a live session, ordered by cwd: today's cold
     /// restarts (ended sessions of the project included), the project's biggest Claude
     /// X-ray, its Copilot instruction size, and the unused servers its sessions found.
+    ///
+    /// Unused servers merge across the project's Claude sessions: a session's advice counts
+    /// only for servers its own X-ray lists, and any one such session is enough, whichever
+    /// session is biggest; a session without the server neither hides nor makes the tip.
+    /// Servers called in the project within the window (`state.mcpCalls`, kept across
+    /// restarts) are left out.
     public static func projects(sessions: [TipSession], ledger: ColdRestartLedger, copilot: [String: CopilotInstructionSize],
-                                advice: [String: [MCPAdvice]], now: Date, calendar: Calendar) -> [ProjectSignals] {
+                                advice: [String: [MCPAdvice]], state: TipsState = TipsState(),
+                                now: Date, calendar: Calendar) -> [ProjectSignals] {
         let byProject = Dictionary(grouping: sessions, by: \.cwd)
         return byProject.keys.sorted().map { project in
             let live = byProject[project] ?? []
@@ -185,9 +203,13 @@ public enum TipSources {
             signals.cold = ledger.today(project: project, now: now, calendar: calendar)
             signals.claudeXRay = live.filter { $0.agent == .claude }.compactMap(\.xray).max { $0.total < $1.total }
             if live.contains(where: { $0.agent == .copilot }) { signals.copilotInstructions = copilot[project] }
+            let called = Set(state.calledServers(project: project, now: now, calendar: calendar).map(XRayScanner.key))
             var byServer: [String: MCPAdvice] = [:]
             for session in live where session.agent == .claude {
-                for item in advice[session.id] ?? [] {
+                let listed = mcpNames([session])
+                signals.mcpKnown.formUnion(listed)
+                for item in advice[session.id] ?? [] where listed.contains(MCPTool.sanitised(item.server))
+                    && !called.contains(XRayScanner.key(MCPTool.sanitised(item.server))) {
                     if let kept = byServer[item.server], kept.tokens >= item.tokens { continue }
                     byServer[item.server] = item
                 }
@@ -195,6 +217,12 @@ public enum TipSources {
             signals.mcpAdvice = byServer.keys.sorted().compactMap { byServer[$0] }
             return signals
         }
+    }
+
+    /// The MCP server names the sessions' X-rays list, as Claude Code writes them in tool
+    /// names: the allowlist for tips and saved calls.
+    public static func mcpNames(_ sessions: [TipSession]) -> Set<String> {
+        Set(sessions.flatMap { $0.xray?.mcp.map { MCPTool.sanitised($0.name) } ?? [] })
     }
 
     /// The advice without the server this tool call used.

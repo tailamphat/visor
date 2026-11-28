@@ -49,7 +49,7 @@ Every source below uses the same labels, left out when empty: **Reads**, **Netwo
 - **Reads:** what Visor already measures: cold cache restarts from the session cost read (Claude Code), the Harness X-ray's instruction, MCP and skill listing sizes, unused MCP servers from earlier sessions of the project, Skill tool hooks and `/skill` commands, and for Copilot CLI only the sizes of its instruction files (`.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `AGENTS.md`), never their content.
 - **Network:** none.
 - **Refresh:** on events only: a cost read, an X-ray, a hook, a session starting or moving folder (Copilot sizes), a button. No timers.
-- **Good to know:** `tips.json` holds Got it dates, kinds turned off and 30 days of skill run counts per project (its older "seen" days are no longer written and empty themselves): names and numbers only, never prompt text.
+- **Good to know:** `tips.json` holds Got it dates, kinds turned off 30 days of skill run counts per project and the last day each MCP server was called there (its older "seen" days are no longer written and empty themselves): names and numbers only, never prompt text.
 
 ### Session cost and stuck watch
 

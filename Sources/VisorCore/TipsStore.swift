@@ -2,12 +2,15 @@ import Darwin
 import Foundation
 
 /// What tips.json holds: Got it dates by tip id, kinds turned off, the day each
-/// project and kind was last seen, and skill runs per project by day. Only kinds,
+/// project and kind was last seen, skill runs per project by day, and the last day
+/// each listed MCP server was called per project. Only kinds,
 /// dates, cwd paths and skill or server names, never prompt text. Changed only
 /// through `TipRules` and `recordRun`, which apply the same rules as a load.
 public struct TipsState: Codable, Equatable, Sendable {
     public static let maxProjects = 100
     public static let maxSkills = 200
+    /// MCP servers remembered per project.
+    public static let maxServers = 100
     /// One skill's runs on one day are counted up to this, so no sum can overflow.
     public static let maxRunsPerDay = 100_000
     /// Got its and seen marks kept at most (each a few dozen bytes).
@@ -22,13 +25,16 @@ public struct TipsState: Codable, Equatable, Sendable {
     public internal(set) var seen: [String: String] = [:]
     /// Project -> skill -> day -> runs.
     public internal(set) var runs: [String: [String: [String: Int]]] = [:]
+    /// Project -> MCP server (as Claude Code names it in tool names) -> the last day it was
+    /// called there. An unused-server tip stays off while its server has a day here.
+    public internal(set) var mcpCalls: [String: [String: String]] = [:]
     /// The first day runs were counted ("yyyy-MM-dd"): "no runs in 30 days" only means
     /// something once 30 days have been watched.
     public internal(set) var since: String?
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case dismissed, off, seen, runs, since }
+    enum CodingKeys: String, CodingKey { case dismissed, off, seen, runs, since, mcpCalls }
 
     /// Each field on its own, so one bad field (or an unknown kind) doesn't lose the rest;
     /// everything then goes through the same checks as a live update.
@@ -40,6 +46,7 @@ public struct TipsState: Codable, Equatable, Sendable {
         seen = ((try? c.decodeIfPresent([String: String].self, forKey: .seen)) ?? nil) ?? [:]
         runs = ((try? c.decodeIfPresent([String: [String: [String: Int]]].self, forKey: .runs)) ?? nil) ?? [:]
         since = (try? c.decodeIfPresent(String.self, forKey: .since)) ?? nil
+        mcpCalls = ((try? c.decodeIfPresent([String: [String: String]].self, forKey: .mcpCalls)) ?? nil) ?? [:]
         sanitize(now: nil, calendar: nil)
     }
 
@@ -50,6 +57,7 @@ public struct TipsState: Codable, Equatable, Sendable {
         try c.encode(seen, forKey: .seen)
         try c.encode(runs, forKey: .runs)
         try c.encodeIfPresent(since, forKey: .since)
+        try c.encode(mcpCalls, forKey: .mcpCalls)
     }
 
     /// Counts one run of `skill` in `project` today. Only names the caller discovered
@@ -70,6 +78,38 @@ public struct TipsState: Codable, Equatable, Sendable {
         runs[project] = skills
     }
 
+    /// Notes today as the last call of the server in `tool` (`mcp__<server>__<tool>`) in
+    /// `project`. Only a server the caller discovered (`known`: the project's X-ray server
+    /// names, `TipSources.mcpNames`) that is a plain identifier is kept, under its known
+    /// spelling; past the caps the least recently called project or server is dropped.
+    public mutating func recordCall(tool: String, project: String, known: Set<String>, now: Date, calendar: Calendar) {
+        guard let called = XRayScanner.server(ofTool: tool), TipKey.isProject(project),
+              let server = known.sorted().first(where: { XRayScanner.key($0) == XRayScanner.key(called) }),
+              TipKey.isName(server) else { return }
+        let day = TipDay.key(now, calendar: calendar)
+        if mcpCalls[project] == nil, mcpCalls.count >= Self.maxProjects,
+           let oldest = Self.leastRecent(mcpCalls.mapValues { $0.values.max() ?? "" }) {
+            mcpCalls[oldest] = nil
+        }
+        var servers = mcpCalls[project] ?? [:]
+        if servers[server] == nil, servers.count >= Self.maxServers, let oldest = Self.leastRecent(servers) {
+            servers[oldest] = nil
+        }
+        servers[server] = max(servers[server] ?? day, day)
+        mcpCalls[project] = servers
+    }
+
+    /// The servers called in `project` within the last `runDays` local days.
+    public func calledServers(project: String, now: Date, calendar: Calendar) -> Set<String> {
+        let first = Self.firstKeptDay(now: now, calendar: calendar)
+        return Set((mcpCalls[project] ?? [:]).filter { $0.value >= first }.keys)
+    }
+
+    static func firstKeptDay(now: Date, calendar: Calendar) -> String {
+        let start = calendar.startOfDay(for: now)
+        return TipDay.key(calendar.date(byAdding: .day, value: -(runDays - 1), to: start) ?? start, calendar: calendar)
+    }
+
     /// Marks today as the first counted day, once; later calls change nothing.
     public mutating func startTracking(now: Date, calendar: Calendar) {
         if since == nil { since = TipDay.key(now, calendar: calendar) }
@@ -88,10 +128,13 @@ public struct TipsState: Codable, Equatable, Sendable {
         return total
     }
 
-    /// Keeps the last `runDays` local days of runs and drops what's left empty.
+    /// Keeps the last `runDays` local days of runs and MCP calls and drops what's left empty.
     public mutating func trim(now: Date, calendar: Calendar) {
-        let start = calendar.startOfDay(for: now)
-        let first = TipDay.key(calendar.date(byAdding: .day, value: -(Self.runDays - 1), to: start) ?? start, calendar: calendar)
+        let first = Self.firstKeptDay(now: now, calendar: calendar)
+        mcpCalls = mcpCalls.compactMapValues { servers in
+            let recent = servers.filter { $0.value >= first }
+            return recent.isEmpty ? nil : recent
+        }
         runs = runs.compactMapValues { skills in
             let kept = skills.compactMapValues { days in
                 let recent = days.filter { $0.key >= first }
@@ -137,6 +180,19 @@ public struct TipsState: Codable, Equatable, Sendable {
             clean = Dictionary(uniqueKeysWithValues: Self.mostRecent(clean.mapValues(Self.lastDay), Self.maxProjects).map { ($0, clean[$0]!) })
         }
         runs = clean
+        var calls: [String: [String: String]] = [:]
+        for (project, servers) in mcpCalls where TipKey.isProject(project) {
+            var kept = servers.filter { TipKey.isName($0.key) && TipDay.isKey($0.value) && $0.value <= latestDay }
+            if kept.count > Self.maxServers {
+                kept = Dictionary(uniqueKeysWithValues: Self.mostRecent(kept, Self.maxServers).map { ($0, kept[$0]!) })
+            }
+            if !kept.isEmpty { calls[project] = kept }
+        }
+        if calls.count > Self.maxProjects {
+            calls = Dictionary(uniqueKeysWithValues: Self.mostRecent(calls.mapValues { $0.values.max() ?? "" }, Self.maxProjects)
+                .map { ($0, calls[$0]!) })
+        }
+        mcpCalls = calls
     }
 
     private static func lastDay(_ skills: [String: [String: Int]]) -> String {

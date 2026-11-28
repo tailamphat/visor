@@ -160,8 +160,13 @@ struct TipsRows: View {
                 VStack(alignment: .leading, spacing: CGFloat(TipsPanel.tipSpacing)) {
                     HStack(spacing: DS.Space.sm) {
                         AgentMark(agent: row.agentName, size: 11)
-                        Text(row.tip.title).font(DS.font(.base, .semibold)).foregroundStyle(Theme.textPrimary)
-                            .lineLimit(1)
+                        // Only the name gives way: the measured part after it stays whole.
+                        HStack(spacing: DS.Space.none) {
+                            Text(row.tip.lead).lineLimit(1).truncationMode(.tail)
+                            Text(row.tip.titleRest).lineLimit(1).fixedSize()
+                        }
+                        .font(DS.font(.base, .semibold)).foregroundStyle(Theme.textPrimary)
+                        .help(row.tip.fullTitle)
                         Spacer(minLength: DS.Space.xs)
                         Button("Got it") { model.tipGotIt?(row.tip) }
                             .buttonStyle(CardButton(.secondary))

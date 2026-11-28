@@ -138,7 +138,7 @@ struct TipsStoreTests {
     @Test func savedJSONHoldsOnlySchemaKeys() throws {
         let data = try JSONEncoder().encode(sample())
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(Set(object.keys).isSubset(of: ["dismissed", "off", "seen", "runs", "since"]))
+        #expect(Set(object.keys).isSubset(of: ["dismissed", "off", "seen", "runs", "since", "mcpCalls"]))
     }
 
     @Test func rejectsNonIdentifierNames() {

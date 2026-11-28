@@ -175,6 +175,8 @@ public struct ProjectSignals: Equatable, Sendable {
     public var copilotInstructions: CopilotInstructionSize?
     /// Claude servers listed but not called (`MCPAdvice.all`).
     public var mcpAdvice: [MCPAdvice] = []
+    /// Server names every live Claude X-ray of the project lists (`TipSources.mcpNames`).
+    public var mcpKnown: Set<String> = []
 
     public init(project: String) {
         self.project = project
@@ -208,9 +210,9 @@ public enum TipSignals {
                 out += [Tip.heavyInstructions(agent: .copilot, project: project, tokens: HarnessXRay.estimate(bytes: copilot.bytes),
                                               files: copilot.files)].compactMap { $0 }
             }
-            if let xray = signals.claudeXRay {
-                // The names the X-ray discovered, as Claude Code writes them in tool names.
-                let known = Set(xray.mcp.map { MCPTool.sanitised($0.name) })
+            if signals.claudeXRay != nil || !signals.mcpKnown.isEmpty {
+                // The names the project's X-rays discovered, as Claude Code writes them in tool names.
+                let known = Set(signals.claudeXRay?.mcp.map { MCPTool.sanitised($0.name) } ?? []).union(signals.mcpKnown)
                 // Two servers can sanitise to one name: keep the larger, so the tip id is unique.
                 var byName: [String: MCPAdvice] = [:]
                 for advice in signals.mcpAdvice {

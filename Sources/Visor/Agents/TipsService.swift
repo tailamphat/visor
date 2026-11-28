@@ -1,3 +1,4 @@
+import CoreText
 import Foundation
 import VisorCore
 
@@ -134,16 +135,22 @@ final class TipsService: @unchecked Sendable {
             }
         }
         if let tool, tool.hasPrefix("mcp__") {
+            let calendar = calendar, now = Date()
             queue.async { [self] in
+                // Remembered in tips.json, so the tip stays off after a restart; only a server
+                // the project's X-rays list is saved.
+                let known = TipSources.mcpNames(sessions.filter { $0.cwd == cwd }
+                                                + [TipSession(id: session, agent: .claude, cwd: cwd, xray: xray)])
+                store.update { $0.recordCall(tool: tool, project: cwd, known: known, now: now, calendar: calendar) }
                 // The server was used in this project: its tip goes for every session here.
                 let here = Set(sessions.filter { $0.cwd == cwd }.map(\.id)).union([session])
-                var changed = false
                 for id in here {
                     guard let list = advice[id] else { continue }
                     let kept = TipSources.dropAnswered(list, tool: tool)
-                    if kept.count != list.count { advice[id] = kept; changed = true }
+                    if kept.count != list.count { advice[id] = kept }
                 }
-                if changed { recompute() }
+                // The saved call can drop a tip too; the publisher skips an unchanged panel.
+                recompute()
             }
         }
     }
@@ -186,13 +193,23 @@ final class TipsService: @unchecked Sendable {
 
     // MARK: Work (queue)
 
+    /// The step line's font (the design system's `.sm` system font), made once.
+    private static let stepFont = CTFontCreateUIFontForLanguage(.system, CGFloat(DesignTokens.TypeScale.sm), nil)
+
+    /// Width in points of a step line as the row draws it (CoreText, safe off the main thread).
+    private static func stepWidth(_ text: String) -> Double {
+        guard let font = stepFont else { return Double(text.count) * 6 }
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+        return CTLineGetTypographicBounds(line, nil, nil, nil)
+    }
+
     private func recompute() {
         dispatchPrecondition(condition: .onQueue(queue))
         let now = Date()
         // Read after every change queued before it: the store's queue is serial.
         let state = store.state
         let signals = TipSources.projects(sessions: sessions, ledger: ledger, copilot: copilot, advice: advice,
-                                          now: now, calendar: calendar)
+                                          state: state, now: now, calendar: calendar)
         var tips = TipSignals.tips(signals)
         // Skill tips from every project with a skill list; the rows from the shown one.
         var skills: SkillSection?
@@ -212,7 +229,8 @@ final class TipsService: @unchecked Sendable {
             skills = SkillSection.make(project: shown.project, report: report, session: shown.session)
         }
         tips += fakes.filter { fake in !tips.contains { $0.id == fake.id } }
-        guard let panel = publisher.update(tips: tips, state: state, skills: skills, now: now, calendar: calendar) else { return }
+        guard let panel = publisher.update(tips: tips, state: state, skills: skills, now: now, calendar: calendar,
+                                           width: Self.stepWidth) else { return }
         let publish = publish
         DispatchQueue.main.async { publish(panel) }
     }

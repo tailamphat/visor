@@ -22,8 +22,16 @@ public struct Tip: Equatable, Sendable, Identifiable {
     public let subject: String?
     /// The measured values the wording was made from.
     public let numbers: [Int]
+    /// What the row shows: every name cut by `TipName`, so the number always fits.
     public let title: String
+    /// The title with full names (hover).
+    public let fullTitle: String
+    /// The name the title starts with, as shown ("" for a tip without one): the view lets
+    /// only this part give way, so the measured part (`titleRest`) is never cut.
+    public let lead: String
     public let step: String
+    /// The title after `lead`.
+    public var titleRest: String { String(title.dropFirst(lead.count)) }
 
     /// Stable per project, kind and subject: "kind|project|subject".
     public var id: String { TipKey.id(kind: kind, project: project, subject: subject) }
@@ -34,11 +42,19 @@ public struct Tip: Equatable, Sendable, Identifiable {
     /// discovered (`known`: the skill or MCP server lists), so a tip never carries text
     /// the rules would refuse to save.
     init?(_ kind: TipKind, _ agent: TipAgent, _ project: String, subject: String? = nil, names: [String] = [],
-          known: Set<String> = [], numbers: [Int], title: String, step: String) {
+          known: Set<String> = [], numbers: [Int], title: String, fullTitle: String? = nil, lead: String = "", step: String) {
         guard TipKey.isProject(project),
               (names + (subject.map { [$0] } ?? [])).allSatisfy({ TipKey.isName($0) && known.contains($0) }) else { return nil }
         (self.kind, self.agent, self.project, self.subject) = (kind, agent, project, subject)
-        (self.numbers, self.title, self.step) = (numbers, title, step)
+        (self.numbers, self.title, self.fullTitle, self.lead, self.step) = (numbers, title, fullTitle ?? title, lead, step)
+    }
+
+    /// "<name><rest>" with the name cut (`TipName.shown`) and with it whole.
+    private init?(_ kind: TipKind, _ agent: TipAgent, _ project: String, name: String, rest: String,
+                  known: Set<String>, numbers: [Int], step: String) {
+        let shown = TipName.shown(name)
+        self.init(kind, agent, project, subject: name, known: known, numbers: numbers,
+                  title: shown + rest, fullTitle: name + rest, lead: shown, step: step)
     }
 
     private static func short(_ tokens: Int) -> String { HarnessSummary.short(tokens) }
@@ -59,21 +75,22 @@ public struct Tip: Equatable, Sendable, Identifiable {
 
     /// T3: an MCP server listed but never called.
     public static func unusedMCP(agent: TipAgent, project: String, server: String, tokens: Int, sessions: Int, known: Set<String>) -> Tip? {
-        Tip(.unusedMCP, agent, project, subject: server, known: known, numbers: [tokens, sessions],
-            title: "\(server): unused in \(sessions) sessions",
+        Tip(.unusedMCP, agent, project, name: server, rest: ": unused in \(sessions) sessions", known: known,
+            numbers: [tokens, sessions],
             step: "Its tools add \(short(tokens)) tokens to each session. Turn it off for this project if you don't need it.")
     }
 
     /// `tokens` nil: the listing gave the name without a line to measure.
     public static func skillUnused(agent: TipAgent, project: String, skill: String, tokens: Int?, known: Set<String>) -> Tip? {
-        Tip(.skillUnused, agent, project, subject: skill, known: known, numbers: tokens.map { [$0] } ?? [],
-            title: "\(skill): no runs in 30 days",
+        Tip(.skillUnused, agent, project, name: skill, rest: ": no runs in 30 days", known: known,
+            numbers: tokens.map { [$0] } ?? [],
             step: (tokens.map { "Its listing adds \(short($0)) tokens to each session. " } ?? "") + "Remove it if you don't need it.")
     }
 
     public static func skillOverlap(agent: TipAgent, project: String, skill: String, other: String, known: Set<String>) -> Tip? {
-        Tip(.skillOverlap, agent, project, subject: skill, names: [other], known: known, numbers: [],
-            title: "\(skill) overlaps \(other)",
+        let cut = TipName.pair(skill, [other]) { "\($0) overlaps \($1[0])" }
+        return Tip(.skillOverlap, agent, project, subject: skill, names: [other], known: known, numbers: [],
+            title: cut.title, fullTitle: "\(skill) overlaps \(other)", lead: cut.lead,
             step: "Similar names or descriptions make the agent pick the wrong one. Merge them or make each description distinct.")
     }
 
@@ -81,22 +98,51 @@ public struct Tip: Equatable, Sendable, Identifiable {
     public static func skillOverlap(agent: TipAgent, project: String, skill: String, others: [String], known: Set<String>) -> Tip? {
         guard let first = others.first else { return nil }
         if others.count == 1 { return skillOverlap(agent: agent, project: project, skill: skill, other: first, known: known) }
-        let rest = others.count == 2 ? others[1] : "\(others.count - 1) more"
+        let named = others.count == 2 ? [first, others[1]] : [first]
+        let cut = TipName.pair(skill, named) { lead, names in
+            "\(lead) overlaps \(names[0]) and \(names.count == 2 ? names[1] : "\(others.count - 1) more")"
+        }
         return Tip(.skillOverlap, agent, project, subject: skill, names: others, known: known, numbers: [others.count],
-                   title: "\(skill) overlaps \(first) and \(rest)",
+                   title: cut.title, fullTitle: "\(skill) overlaps \(named[0]) and \(named.count == 2 ? named[1] : "\(others.count - 1) more")",
+                   lead: cut.lead,
                    step: "Similar names or descriptions make the agent pick the wrong one. Merge them or make each description distinct.")
     }
 
     public static func skillTooLong(agent: TipAgent, project: String, skill: String, tokens: Int, limit: Int, known: Set<String>) -> Tip? {
-        Tip(.skillTooLong, agent, project, subject: skill, known: known, numbers: [tokens, limit],
-            title: "\(skill): description is \(short(tokens)) tokens",
+        Tip(.skillTooLong, agent, project, name: skill, rest: ": description is \(short(tokens)) tokens", known: known,
+            numbers: [tokens, limit],
             step: "Descriptions over \(short(limit)) tokens cost every session. Keep it to one or two lines.")
     }
 
     public static func skillNoDescription(agent: TipAgent, project: String, skill: String, known: Set<String>) -> Tip? {
-        Tip(.skillNoDescription, agent, project, subject: skill, known: known, numbers: [],
-            title: "\(skill): no description",
+        Tip(.skillNoDescription, agent, project, name: skill, rest: ": no description", known: known, numbers: [],
             step: "Without one the agent can't tell when to use it. Add a one-line description.")
+    }
+}
+
+/// Names as a tip's title shows them: cut so the measured part after them always fits
+/// the row (the full name is on hover). Names are ASCII (`TipKey.isName`).
+public enum TipName {
+    public static let maxShown = 20
+    /// Each name of a title that names several (overlaps) and would pass `maxTitle`.
+    public static let maxShownInPair = 14
+    /// Characters of a title that fit beside Got it and x (about 272 pt at 11 pt semibold).
+    public static let maxTitle = 44
+
+    public static func shown(_ name: String, max: Int = maxShown) -> String {
+        name.count > max ? String(name.prefix(max)) + "\u{2026}" : name
+    }
+
+    /// A title naming `lead` and `others`: names cut to `maxShown`, or to `maxShownInPair`
+    /// when that is still longer than `maxTitle`.
+    static func pair(_ lead: String, _ others: [String], _ make: (String, [String]) -> String) -> (title: String, lead: String) {
+        var cut = shown(lead)
+        var title = make(cut, others.map { shown($0) })
+        if title.count > maxTitle {
+            cut = shown(lead, max: maxShownInPair)
+            title = make(cut, others.map { shown($0, max: maxShownInPair) })
+        }
+        return (title, cut)
     }
 }
 

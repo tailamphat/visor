@@ -215,7 +215,9 @@ struct SkillStatsTests {
         let ids = out.tips.map(\.id)
         #expect(Set(ids).count == ids.count)
         let first = out.tips.first { $0.subject == "release-notes" }
-        #expect(first?.title == "release-notes overlaps release-notes-draft and release-notes-web")
+        #expect(first?.fullTitle == "release-notes overlaps release-notes-draft and release-notes-web")
+        // Too long beside the buttons: each name is cut, the lead name gives way on screen.
+        #expect(first?.title == "release-notes overlaps release-notes-\u{2026} and release-notes-\u{2026}")
     }
 
     @Test func unmeasuredUnusedLeavesTokensOut() {
