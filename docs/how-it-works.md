@@ -6,7 +6,7 @@ Every source below uses the same labels, left out when empty: **Reads**, **Netwo
 
 ## Contents
 
-- [Agents](#agents): [Claude Code](#claude-code-hooks), [Copilot CLI](#copilot-cli-hooks), [Antigravity CLI](#antigravity-cli-hooks), [Codex CLI, OpenCode and Gemini CLI](#codex-cli-opencode-and-gemini-cli), [MCP servers](#mcp-servers), [Session cost and stuck watch](#session-cost-and-stuck-watch), [Approvals](#approvals)
+- [Agents](#agents): [Claude Code](#claude-code-hooks), [Copilot CLI](#copilot-cli-hooks), [Antigravity CLI](#antigravity-cli-hooks), [Codex CLI, OpenCode and Gemini CLI](#codex-cli-opencode-and-gemini-cli), [MCP servers](#mcp-servers), [Tips](#tips), [Session cost and stuck watch](#session-cost-and-stuck-watch), [Approvals](#approvals)
 - [Usage](#usage): [Claude limits](#claude-limits), [Copilot](#copilot), [Antigravity](#antigravity), [OpenCode](#opencode), [Claude spend](#claude-spend), [Provider status](#provider-status), [Release radar](#release-radar)
 - [Everyday](#everyday): [Clipboard](#clipboard), [Music](#music), [Browser music](#browser-music)
 - [What Visor writes](#what-visor-writes)
@@ -43,6 +43,13 @@ Every source below uses the same labels, left out when empty: **Reads**, **Netwo
 - **Reads:** the server names (never values) from each agent's config: Claude Code, Copilot CLI, Codex CLI, Gemini CLI, Antigravity CLI and OpenCode. Call counts, recent failures and top tools come from the `PostToolUse` and `PostToolUseFailure` hooks.
 - **Refresh:** configs are read off the main thread, only when the session folders or a config file change.
 - **Good to know:** size, type and count caps apply; protected folders and folders outside your home are never opened.
+
+### Tips
+
+- **Reads:** what Visor already measures: cold cache restarts from the session cost read (Claude Code), the Harness X-ray's instruction, MCP and skill listing sizes, unused MCP servers from earlier sessions of the project, Skill tool hooks and `/skill` commands, and for Copilot CLI only the sizes of its instruction files (`.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `AGENTS.md`), never their content.
+- **Network:** none.
+- **Refresh:** on events only: a cost read, an X-ray, a hook, a session starting or moving folder (Copilot sizes), a button. No timers.
+- **Good to know:** `tips.json` holds Got it dates, kinds turned off and 30 days of skill run counts per project (its older "seen" days are no longer written and empty themselves): names and numbers only, never prompt text.
 
 ### Session cost and stuck watch
 
@@ -141,6 +148,6 @@ Every source below uses the same labels, left out when empty: **Reads**, **Netwo
 ## What Visor writes
 
 - A hook entry in each connected agent's settings: `~/.claude/settings.json` (with a one-time backup), `~/.copilot/hooks/visor.json`, `~/.gemini/config/hooks.json`.
-- `~/Library/Application Support/Visor/`: the hook script, sockets, `sessions.json`, `copilot-rules.json`, `clipboard.json` and `Clips/`, `tokens.json`, `release-radar.json` (debug builds: `release-radar-debug.json`), `Plugins/` and `PluginData/`.
+- `~/Library/Application Support/Visor/`: the hook script, sockets, `sessions.json`, `copilot-rules.json`, `clipboard.json` and `Clips/`, `tokens.json`, `tips.json` (debug builds: `tips-debug.json`), `release-radar.json` (debug builds: `release-radar-debug.json`), `Plugins/` and `PluginData/`.
 - `~/Library/Logs/Visor/`: `approvals.log` (debug builds: `approvals-debug.log`, restarted past 256 KB), `radar.log` and one log per plugin.
 - Settings in Visor's own user defaults.

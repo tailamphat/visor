@@ -199,6 +199,17 @@ struct SessionCostTests {
         #expect(reader.takeSkillCommands(session: "s1").isEmpty)
     }
 
+    @Test func skillCommandCountsWhateverTheMarkerOrder() throws {
+        let live = try #require(ISODate.parse("2026-11-23T10:00:00.000Z"))
+        try write([prompt("<command-message>deploy</command-message>\\n<command-name>/deploy</command-name>", at: "2026-11-23T10:00:05.000Z"),
+                   prompt("<command-name>/release-notes</command-name>\\n<command-message>release-notes</command-message>", at: "2026-11-23T10:00:06.000Z"),
+                   prompt("<command-message>x</command-message>\\n<command-args>a</command-args>\\n<command-name>/acme:audit</command-name>", at: "2026-11-23T10:00:07.000Z"),
+                   prompt("please run <command-name>/deploy</command-name>", at: "2026-11-23T10:00:08.000Z")])
+        let reader = SessionCostReader(liveSince: live)
+        _ = reader.read(transcript: path, session: "s1")
+        #expect(reader.takeSkillCommands(session: "s1").map(\.name) == ["deploy", "release-notes", "acme:audit"])
+    }
+
     @Test func lastTurnFollowsTranscriptOrder() throws {
         try write([prompt("one", at: "2026-11-23T10:00:00.000Z"), reply("a", at: "2026-11-23T10:00:02.000Z"),
                    prompt("two", at: "2026-11-23T10:00:05.000Z")])
@@ -340,4 +351,5 @@ struct SessionCostLastReplyTests {
         try Data((line("1", at: "2026-11-23T10:01:00Z", read: 500) + "\n").utf8).write(to: URL(fileURLWithPath: one))
         #expect(both.tokens > (mainOnly.read(transcript: one, session: "s2")?.tokens ?? 0))
     }
+
 }

@@ -9,7 +9,9 @@ struct CopilotInstructionsTests {
     let project: String
 
     init() throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent("visor-copilot-\(UUID().uuidString)").path
+        // Under /private/tmp, not $TMPDIR: its per-user folder ("fpl6ns39431bzl5pf7gt9gsw0000gn") reads as an
+        // opaque run, which `TipKey.isProject` refuses so no key-shaped folder is ever shown or saved.
+        let base = "/private/tmp/visor-copilot-\(UUID().uuidString)"
         home = base
         project = base + "/shop"
         try FileManager.default.createDirectory(atPath: project + "/.github/instructions", withIntermediateDirectories: true)

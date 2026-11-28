@@ -66,6 +66,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let fileAgents = FileAgentsService()
     /// MCP servers from the agents' configs and the MCP calls seen in hooks.
     private lazy var mcp = MCPService(model: model)
+    /// Tips in the Harness X-ray, and tips.json (debug builds: tips-debug.json).
+    private lazy var tips: TipsService = {
+        #if DEBUG
+        let debug = true
+        #else
+        let debug = false
+        #endif
+        return TipsService(debug: debug) { [weak self] panel in
+            MainActor.assumeIsolated { self?.tipsPublished(panel) }
+        }
+    }()
     var statusItem: NSStatusItem?
     weak var aboutPanel: NSWindow?
     private var pruneTimer: Timer?
@@ -96,6 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.board = agents
         pruneAway()
         refreshHarness()
+        tips.sessionsChanged(agents.sessions)
         mcp.sessionsChanged(agents.sessions)
         saveAgentsSoon()
         awake.update()
@@ -304,6 +316,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setUpStatusItem()
 
         model.mcpShown = { [weak self] in self?.mcp.listShown() }
+        model.tipGotIt = { [weak self] in self?.tips.gotIt($0) }
+        model.tipOff = { [weak self] in self?.tips.turnOff($0) }
+        model.tipsSelect = { [weak self] in self?.tips.select(session: $0) }
+        tips.sessionsChanged(agents.sessions)
         mcp.start()
         fileAgents.onScan = { [weak self] agent, sessions in self?.fileAgentsRead(agent, sessions) }
         fileAgents.scan()
@@ -539,10 +555,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Claude Code may still be writing the reply when the hook runs.
         let costReader = costReader
         contextQueue.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            let (reading, model, cost, xray, helperStats, lastReply, turn) = autoreleasepool {
+            let (reading, model, cost, xray, helperStats, lastReply, turn, cold, commands) = autoreleasepool {
                 let cost = costReader.read(transcript: path, session: session)
                 return (Self.contextReading(at: path), Self.claudeModelSetting(), cost, costReader.xray(session: session),
-                        costReader.helperStats(session: session), costReader.lastReply(session: session), costReader.lastTurn(session: session))
+                        costReader.helperStats(session: session), costReader.lastReply(session: session), costReader.lastTurn(session: session),
+                        costReader.coldReplies(session: session), costReader.takeSkillCommands(session: session))
             }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -554,6 +571,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     // The last reply rides along for the cache clock; the board republishes when it changes.
                     if let cost { self.agents.setCost(cost, lastReply: lastReply, turn: turn, session: session) }
                     if let xray { self.gotXRay(xray, session: session, path: path) }
+                    if let live = self.agents.sessions.first(where: { $0.id == session }) {
+                        self.tips.costRead(session: session, cwd: live.cwd, cold: cold, commands: commands, xray: live.xray)
+                    }
                     self.agents.setHelperStats(helperStats, session: session)
                     self.publishAgents()
                     self.noteModelPeek(session: session)
@@ -575,13 +595,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var harnessInputs: [String] = []
     /// Sessions whose earlier sessions were scanned for the MCP advice.
     private var adviceScanned: Set<String> = []
-    /// The MCP advice per session id.
-    private var harnessAdvice: [String: MCPAdvice] = [:]
 
     /// A session's first reply was read: keep its X-ray, then, once, look at the
     /// project's earlier sessions for an MCP server it carries but never calls.
     private func gotXRay(_ xray: HarnessXRay, session: String, path: String) {
         agents.setXRay(xray, session: session)
+        tips.gotXRay(xray, session: session)
         guard let project = agents.sessions.first(where: { $0.id == session })?.project,
               adviceScanned.insert(session).inserted else { return }
         let history = projectHistory
@@ -589,16 +608,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Only Claude Code's own project folders: the path comes from a hook payload.
         guard ProjectHistory.isProjectFolder(folder, roots: Self.claudeProjectRoots) else { return }
         let live = Set(agents.sessions.compactMap { transcripts[$0.id] })
-        adviceQueue.async { [weak self] in
-            let advice = MCPAdvice.make(current: xray, project: project,
-                                        past: history.earlier(in: folder, excluding: path, live: live))
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self, let advice else { return }
-                    self.harnessAdvice[session] = advice
-                    self.refreshHarness()
-                }
-            }
+        let tips = tips
+        adviceQueue.async {
+            // Every unused server becomes a T3 tip (it replaced the single advice card).
+            let advice = MCPAdvice.all(current: xray, project: project,
+                                       past: history.earlier(in: folder, excluding: path, live: live))
+            if !advice.isEmpty { tips.setAdvice(advice, session: session) }
         }
     }
 
@@ -607,24 +622,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func refreshHarness() {
         // Pruned by the live sessions, which may be newer than the shown ones.
         let ids = Set(agents.sessions.map(\.id))
-        harnessAdvice = harnessAdvice.filter { ids.contains($0.key) }
         adviceScanned.formIntersection(ids)
         transcripts = transcripts.filter { ids.contains($0.key) }
         let inputs = model.board.sessions.filter { $0.xray != nil }.map { "\($0.id) \($0.agent) \($0.cwd)" }
-            + harnessAdvice.keys.sorted()
         guard inputs != harnessInputs else { return }
         harnessInputs = inputs
-        let summary = HarnessSummary.make(sessions: model.board.sessions, advice: harnessAdvice)
+        // No advice card: unused servers are T3 tips in the same list.
+        let summary = HarnessSummary.make(sessions: model.board.sessions, advice: [:])
         if model.harness != summary { model.harness = summary }
-        if summary == nil && model.harnessOpen { model.harnessOpen = false }
+        if summary == nil && model.tips == nil && model.harnessOpen { model.harnessOpen = false }
     }
 
-    /// The session called the server its advice named: the advice no longer holds.
-    private func dropAnsweredAdvice(_ message: HookMessage) {
-        guard message.provider == "claude", message.event == "PreToolUse", let session = message.sessionID,
-              let tool = message.toolName, let advice = harnessAdvice[session], advice.isAnswered(byTool: tool) else { return }
-        harnessAdvice[session] = nil
-        refreshHarness()
+    /// A Claude Code tool call: a Skill run counts toward its skill's row, a call to an
+    /// unused server drops that server's tip.
+    private func noteTipHook(_ message: HookMessage) {
+        guard message.provider == "claude", message.event == "PreToolUse", let id = message.sessionID,
+              let session = agents.sessions.first(where: { $0.id == id }) else { return }
+        tips.hook(skill: SkillRun.name(message), tool: message.toolName, session: id, cwd: session.cwd, xray: session.xray)
+    }
+
+    /// A new tips panel from `TipsService`.
+    private func tipsPublished(_ panel: TipsPanel?) {
+        if model.tips != panel { model.tips = panel }
+        if panel == nil && model.harness == nil && model.harnessOpen { model.harnessOpen = false }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        tips.flush()
     }
 
     /// Claude Code's transcript folders' parent: `~/.claude/projects`, or under
@@ -841,12 +865,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if p["check"] as? Bool == true { radar.debugCheckNow() }
             return
         }
+        // {"event":"_tip","raw":{"kind":"coldCache","agent":"claude|copilot","project":"web-shop","subject":"figma"}} fakes one tip
+        // through the real builders and rules; "press":"gotit|off" presses the first row's buttons ("more|fewer" the list's fold row), "clear":true drops fakes,
+        // "reset":true empties tips-debug.json's state, "tracked":31 backdates tracking so "unused" skills can show.
+        if message.event == "_tip" {
+            let p = message.payload
+            if let press = p["press"] as? String {
+                if press == "more" { model.tipsExpanded = true } else if press == "fewer" { model.tipsExpanded = false }
+                else if let first = model.tips?.rows.first?.tip {
+                    if press == "off" { model.tipOff?(first.kind) } else { model.tipGotIt?(first) }
+                }
+                return
+            }
+            // The project and subject are names only (`SkillName.isSafe`); anything else fakes nothing.
+            let folder = p["project"] as? String ?? "web-shop"
+            let subject = p["subject"] as? String
+            let safe = SkillName.isSafe(folder) && subject.map(SkillName.isSafe) != false
+            let fake = (p["kind"] as? String).flatMap(TipKind.init(rawValue:)).flatMap { kind in
+                safe ? Self.debugTip(kind, agent: TipAgent(rawValue: p["agent"] as? String ?? "") ?? .claude,
+                                     project: "/Users/me/" + folder, subject: subject) : nil
+            }
+            tips.debug(fake: fake, clear: p["clear"] as? Bool == true, reset: p["reset"] as? Bool == true,
+                       trackedDays: (p["tracked"] as? NSNumber)?.intValue)
+            return
+        }
         // {"event":"_intro","raw":{"kind":"hello"}} plays the short hello; without it, the full welcome.
         if message.event == "_intro" {
             playIntro(brief: message.payload["kind"] as? String == "hello")
             return
         }
-        // {"event":"_show","raw":{"tab":"usage"}} opens a tab; tab "none" collapses; "keyboard":true focuses the clipboard search; "accounts":true shows Connected accounts; "helpers":"<session id>" opens that session's subagents ("helperRow":"<helper id>" selects a row and logs its card's line count to helpers-debug.log); "office":true/false switches the Agents tab ("world":"galaxy" picks its world); "tokens":true/false the Usage tab ("page":"models" picks its view); "clipHover":n hovers a clipboard row; "mcp":true/false opens or closes the MCP server list; "xray":true/false the Harness list; "scrollEnd":true scrolls the Agents list to its last line.
+        // {"event":"_show","raw":{"tab":"usage"}} opens a tab; tab "none" collapses; "keyboard":true focuses the clipboard search; "accounts":true shows Connected accounts; "helpers":"<session id>" opens that session's subagents ("helperRow":"<helper id>" selects a row and logs its card's line count to helpers-debug.log); "office":true/false switches the Agents tab ("world":"galaxy" picks its world); "tokens":true/false the Usage tab ("page":"models" picks its view); "clipHover":n hovers a clipboard row; "mcp":true/false opens or closes the MCP server list; "xray":true/false the Harness list; "tips":true opens it and scrolls to it; "scrollEnd":true scrolls the Agents list to its last line.
         if message.event == "_show" {
             let tab = message.payload["tab"] as? String
             model.pinned = tab != nil && tab != "none"
@@ -867,7 +915,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let picker = message.payload["worldPicker"] as? Bool { model.officePicker = picker }
             if let tokens = message.payload["tokens"] as? Bool { model.usageTokens = tokens }
             if let open = message.payload["mcp"] as? Bool { model.mcpOpen = open && model.mcp != nil }
-            if let open = message.payload["xray"] as? Bool { model.harnessOpen = open && model.harness != nil }
+            if let open = message.payload["xray"] as? Bool {
+                model.harnessOpen = open && (model.harness != nil || model.tips != nil)
+            }
+            // "tips":true opens the X-ray (also with tips alone) and scrolls the Agents list to it.
+            if message.payload["tips"] as? Bool == true, model.harness != nil || model.tips != nil {
+                model.harnessOpen = true
+                model.agentsScrollEnd += 1
+            }
             if message.payload["scrollEnd"] as? Bool == true { model.agentsScrollEnd += 1 }  // the Agents list to its last line
             if let page = (message.payload["page"] as? String).flatMap(TokensPage.init(rawValue:)) { model.tokensPage = page }
             // "clipHover": n hovers the clipboard's nth row (0-based).
@@ -885,7 +940,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         noteModePeek(message)
         mcp.record(message)
         noteEdit(message)
-        dropAnsweredAdvice(message)
+        noteTipHook(message)
         noteStuck(message)
         noteKeys(message)
         // After noteStuck: a helper failing is the more specific news for the same event.
@@ -1342,3 +1397,34 @@ extension AppDelegate {
 private final class KeyWatchBox: @unchecked Sendable {
     var watch = KeyWatch()
 }
+
+#if DEBUG
+extension AppDelegate {
+    /// A sample tip of `kind` for `_tip`, made by the real builders (sample numbers, a
+    /// fake subject named only from the debug message).
+    static func debugTip(_ kind: TipKind, agent: TipAgent, project: String, subject: String?) -> Tip? {
+        switch kind {
+        case .coldCache:
+            return Tip.coldCache(agent: agent, project: project, restarts: 4, rewrittenTokens: 62_000, windowMinutes: 5)
+        case .heavyInstructions:
+            return Tip.heavyInstructions(agent: agent, project: project, tokens: agent == .copilot ? 10_000 : 11_000, files: 3)
+        case .unusedMCP:
+            let name = subject ?? "figma"
+            return Tip.unusedMCP(agent: agent, project: project, server: name, tokens: 3_000, sessions: 4, known: [name])
+        case .skillUnused:
+            let name = subject ?? "pdf-tools"
+            return Tip.skillUnused(agent: agent, project: project, skill: name, tokens: 560, known: [name])
+        case .skillOverlap:
+            let name = subject ?? "deploy-web"
+            return Tip.skillOverlap(agent: agent, project: project, skill: name, other: "deploy", known: [name, "deploy"])
+        case .skillTooLong:
+            let name = subject ?? "pdf-tools"
+            return Tip.skillTooLong(agent: agent, project: project, skill: name, tokens: 190,
+                                    limit: SkillStats.tooLongTokens, known: [name])
+        case .skillNoDescription:
+            let name = subject ?? "octocat-notes"
+            return Tip.skillNoDescription(agent: agent, project: project, skill: name, known: [name])
+        }
+    }
+}
+#endif

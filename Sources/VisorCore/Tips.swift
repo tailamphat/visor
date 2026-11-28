@@ -169,11 +169,18 @@ enum TipKey {
         return opaque()
     }
 
-    /// A cwd: absolute, at most 1024 bytes, no control characters.
+    /// A cwd: absolute, at most 1024 bytes, no control characters, and no folder name
+    /// shaped like a key (KeyShapes, also with separators as spaces, an opaque run or a
+    /// long upper-case run), so such a path is never shown or saved.
     static func isProject(_ path: String) -> Bool {
         let utf8 = path.utf8
-        guard utf8.first == 0x2F, utf8.count <= 1024 else { return false }
-        return !utf8.contains { $0 < 0x20 || $0 == 0x7F }
+        guard utf8.first == 0x2F, utf8.count <= 1024, !utf8.contains(where: { $0 < 0x20 || $0 == 0x7F }) else { return false }
+        return path.split(separator: "/").allSatisfy { part in
+            let name = String(part)
+            let spaced = String(decoding: name.utf8.map { [0x3A, 0x5F, 0x2E, 0x40, 0x2D].contains($0) ? 0x20 : $0 }, as: UTF8.self)
+            return !hasOpaqueRun(name.utf8) && !hasUpperRun(name.utf8)
+                && KeyShapes.kinds(in: name).isEmpty && KeyShapes.kinds(in: spaced).isEmpty
+        }
     }
 
     /// "kind|project|subject" with every part valid.

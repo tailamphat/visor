@@ -79,9 +79,11 @@ public struct SkillCommand: Equatable, Sendable {
               let text = message["content"] as? String ?? (message["content"] as? [[String: Any]])?
                 .first(where: { $0["type"] as? String == "text" })?["text"] as? String,
               let at = (object["timestamp"] as? String).flatMap(ISODate.parse) else { return nil }
+        // Claude Code writes the markers in either order ("<command-message>" first, too):
+        // the entry must start with one of them, and the name tag sits in its first lines.
         let start = text.drop { $0.isWhitespace }
-        guard start.hasPrefix(Self.open) else { return nil }
-        let rest = start.dropFirst(Self.open.count).prefix(120)
+        guard start.hasPrefix("<command-"), let tag = start.prefix(600).range(of: Self.open) else { return nil }
+        let rest = start[tag.upperBound...].prefix(120)
         guard let end = rest.range(of: Self.close) else { return nil }
         var name = rest[..<end.lowerBound]
         if name.hasPrefix("/") { name = name.dropFirst() }

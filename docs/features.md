@@ -13,7 +13,7 @@ Every feature below uses the same labels, in the same order. A label is left out
 
 ## Contents
 
-- [Agents](#agents): [Sessions](#sessions), [Subagents](#subagents), [Approvals](#approvals), [Questions](#questions), [Office](#office), [Turn summary](#turn-summary), [Clash warning](#clash-warning), [Stuck warning](#stuck-warning), [While you were away](#while-you-were-away), [Limit handoff](#limit-handoff), [Provider status](#provider-status), [MCP servers](#mcp-servers)
+- [Agents](#agents): [Sessions](#sessions), [Subagents](#subagents), [Approvals](#approvals), [Questions](#questions), [Office](#office), [Turn summary](#turn-summary), [Clash warning](#clash-warning), [Stuck warning](#stuck-warning), [While you were away](#while-you-were-away), [Limit handoff](#limit-handoff), [Provider status](#provider-status), [MCP servers](#mcp-servers), [Tips](#tips)
 - [Usage](#usage): [Limits](#limits), [Pace](#pace), [Spend](#spend), [Tokens](#tokens), [Connected accounts](#connected-accounts), [Release radar](#release-radar)
 - [Everyday](#everyday): [Clipboard](#clipboard), [Music](#music), [Keep awake](#keep-awake), [Hello](#hello)
 - [Plugins](#plugins)
@@ -148,6 +148,16 @@ See which MCP servers your agents use and whether they are failing.
 - **How to use:** click the line to open a list of every server with the agents that use it, its state and its most called tools.
 - **Good to know:** Visor reads only server names from the configs, never their values, and skips protected folders and folders outside your home.
 - **How it works:** see [MCP servers](how-it-works.md#mcp-servers).
+
+### Tips
+
+Advice on how you work with your agents, backed by numbers Visor measured.
+
+- **Works with:** Claude Code (cold cache restarts, heavy instructions, unused MCP servers, skills); Copilot CLI (instruction files by size).
+- **What you see:** the Harness line ends with "· 3 tips", the number of tips in its list. Opening it lists each tip first, with its number, the project and a next step of up to two lines, for example "Cache went cold 3 times today" over "web-shop · Each restart rewrote 62k tokens. Replies more than 5 min apart start cold." Under the session bars, one row per skill: what its listing costs every session, its runs in 30 days, or a flag (unused, overlaps, too long, no description).
+- **How to use:** click the Harness line. Got it hides a tip for 7 days; x turns that kind of tip off for good. With more than five tips, "+N more" shows the rest and "Show fewer" folds them. Click a session row to see that project's skills.
+- **Good to know:** no peeks, no badges, nothing in the closed notch. A `/skill` command and the Skill call it starts count as one run. Visor only advises: it changes no settings.
+- **How it works:** see [Tips](how-it-works.md#tips).
 
 ## Usage
 

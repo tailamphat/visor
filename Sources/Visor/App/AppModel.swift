@@ -84,7 +84,7 @@ final class AppModel {
         // The turn summary is for the moment it finished; once the notch closes it's gone.
         didSet {
             guard !expanded && oldValue else { return }
-            summary = nil; helpersOpen = nil; mcpOpen = false; harnessOpen = false; radarPlans = false
+            summary = nil; helpersOpen = nil; mcpOpen = false; harnessOpen = false; tipsExpanded = false; radarPlans = false
             collapsed?()
         }
     }
@@ -309,6 +309,16 @@ final class AppModel {
     var harness: HarnessSummary?
     /// The Harness list is open under that line.
     var harnessOpen = false
+    /// The tips the Harness line counts and its X-ray lists, plus the skills part; nil when none.
+    var tips: TipsPanel?
+    /// Got it on a tip row: hides it for 7 days.
+    @ObservationIgnored var tipGotIt: ((Tip) -> Void)?
+    /// The x on a tip row: turns that kind of tip off for good.
+    @ObservationIgnored var tipOff: ((TipKind) -> Void)?
+    /// The tips list shows every tip ("+N more" pressed); folds again when the notch closes.
+    var tipsExpanded = false
+    /// A session row in the X-ray was clicked: the skills part shows that session's project.
+    @ObservationIgnored var tipsSelect: ((String) -> Void)?
     /// The Agents list came on screen (re-reads changed MCP configs).
     var mcpShown: (() -> Void)?
     /// The office's world picker is open over the room.
