@@ -3,8 +3,9 @@ import Foundation
 /// Line 2 of an Agents card as ordered layouts, tried first to last (`ViewThatFits` in the
 /// app, `pick` here). Priority, highest first: the card never grows past its column (the
 /// last layout only truncates); a clash or Stuck text keeps its key words; the cost (drawn
-/// beside these layouts); the mode pill; the model pill, only at a readable width
-/// (`ModelLabel.pillVariants`); then the agent's name and host.
+/// beside these layouts, so it outranks the mode pill); the mode pill; the model, as a pill
+/// or else as plain text in the agent's slot, only at a readable width
+/// (`ModelLabel.pillVariants`); then the agent's name and host, which drop first.
 public enum CardLine {
     public enum Item: Equatable, Sendable {
         /// "Claude Code · Ghostty" (host) or "Claude Code", whole.
@@ -17,6 +18,8 @@ public enum CardLine {
         case warningTruncating(Int)
         /// The model pill with this text, whole.
         case model(String)
+        /// The model as plain text in the agent's slot, whole: when no pill fits.
+        case modelText(String)
         /// The mode pill, whole.
         case mode
     }
@@ -32,7 +35,9 @@ public enum CardLine {
                 for v in variants { options.append([.warning(text), .model(v)] + tail) }
                 options.append([.warning(text)] + tail)
             }
-            options.append([.warningTruncating(warnings - 1)] + tail)
+            // The cost beside the line outranks the mode pill: then the warning alone.
+            if mode { for text in 0..<warnings { options.append([.warning(text)]) } }
+            options.append([.warningTruncating(warnings - 1)])
         } else if variants.isEmpty {
             if mode { options.append([.lead(host: true), .mode]) }
             options.append([.leadTruncating(host: !mode)] + tail)
@@ -41,6 +46,8 @@ public enum CardLine {
             options.append([.lead(host: true), .model(first)] + tail)
             options.append([.lead(host: false), .model(first)] + tail)
             for v in variants { options.append([.model(v)] + tail) }
+            // No pill fits: the model as text takes the agent's slot before the agent's name.
+            for v in variants { options.append([.modelText(v)] + tail) }
             options.append([.leadTruncating(host: !mode)] + tail)
         }
         return options

@@ -143,6 +143,26 @@ struct ModelSwitchTests {
         #expect(session(moved)?.model == "haiku")
     }
 
+    /// Only agents that expose a model take one (epic QA E5c, E5d): `_model` on Copilot or
+    /// Antigravity shows no pill and no peek.
+    @Test func onlyAgentsWithAModel() {
+        for (provider, takes) in [("copilot", false), ("antigravity", false), ("codex", true), ("claude", true)] {
+            var b = AgentBoard()
+            var m = HookMessage(event: "UserPromptSubmit", pid: 4242,
+                                payload: ["session_id": "s1", "cwd": "/Users/me/src/acme", "prompt": "go"])
+            m.provider = provider
+            b.apply(m, now: start)
+            b.setModel("claude-opus-4-5", session: "s1")
+            b.setModel("claude-sonnet-4-5", session: "s1")
+            cost(&b, "claude-haiku-4-5", 3)
+            #expect((session(b)?.model != nil) == takes, "\(provider)")
+            #expect(b.takeModelPeek(id: "s1") == takes, "\(provider)")
+        }
+        var s = AgentSession(id: "a1", agent: "Antigravity", cwd: "/Users/me/src/acme", state: .done)
+        s.noteModel("gpt-5")
+        #expect(s.model == nil)
+    }
+
     @Test func setModelWorksForAnyAgent() {
         var b = board()
         b.setModel("gpt-5", session: "s1")

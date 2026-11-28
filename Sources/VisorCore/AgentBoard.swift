@@ -102,12 +102,15 @@ public struct AgentSession: Equatable, Sendable, Identifiable, Codable {
     /// `AgentBoard.restored` clears it, so the first read after a restart is only a baseline.
     var modelSeen: Bool?
 
-    /// Notes the model of its latest reply. The first label is the baseline; a later
-    /// different one is a change and arms one peek. Placeholders and unknowns are skipped.
+    /// The agents that expose their model to Visor; others never take one (no pill, no peek).
+    public static let modelAgents: Set<String> = ["Claude Code", "Codex CLI"]
+
+    /// Notes the model of its latest reply (only for `modelAgents`). The first label is the
+    /// baseline; a later different one is a change and arms one peek. Placeholders and unknowns are skipped.
     /// The first read after a restore that differs from the saved label drops any
     /// pending peek too: the switch it would show is no longer the latest.
     public mutating func noteModel(_ raw: String?) {
-        guard let label = ModelLabel.short(raw) else { return }
+        guard Self.modelAgents.contains(agent), let label = ModelLabel.short(raw) else { return }
         defer { model = label; modelSeen = true }
         guard let model, model != label else { return }
         guard modelSeen == true else {
@@ -538,7 +541,7 @@ public struct AgentBoard: Equatable, Sendable {
         sessions[i].noteModel(lastReply?.model)
     }
 
-    /// A session's model from its agent's own record (any agent; `noteModel` rules).
+    /// A session's model from its agent's own record (`noteModel` rules: only `modelAgents`).
     public mutating func setModel(_ raw: String?, session id: String) {
         guard let i = sessions.firstIndex(where: { $0.id == id }) else { return }
         sessions[i].noteModel(raw)

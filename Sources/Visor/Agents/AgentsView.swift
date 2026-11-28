@@ -462,12 +462,19 @@ struct AgentCard: View {
                 // The mode and model pills sit on this line in every variant (warning or not),
                 // so the project name above stays whole. `CardLine` orders the layouts: the card
                 // never grows, a warning keeps its key words, then the cost, the mode pill, and
-                // the model pill only at a readable width (else it is in the hover).
+                // the model (pill, else text in the agent's slot) only at a readable width (else
+                // it is in the hover); the agent's name and host drop first.
                 if let clashWith {
-                    cardLine(warnings: [Text("⇄ \(clashWith) too"), Text("⇄ same file")], tint: Theme.clash)
+                    HStack(spacing: 4) {
+                        cardLine(warnings: [Text("⇄ \(clashWith) too"), Text("⇄ same file")], tint: Theme.clash)
+                        costLabel
+                    }
                 } else if let stuck {
-                    cardLine(warnings: [Text("↻ \(stuck.short)")], tint: Theme.stuck)
-                        .frame(height: 13)
+                    HStack(spacing: 4) {
+                        cardLine(warnings: [Text("↻ \(stuck.short)")], tint: Theme.stuck)
+                        costLabel
+                    }
+                    .frame(height: 13)
                 } else {
                     HStack(spacing: 4) {
                         if session.model != nil {
@@ -487,10 +494,7 @@ struct AgentCard: View {
                         }
                         if session.model == nil { Spacer(minLength: 0) }
                         // On this line, not beside the clock: there it squeezed the project name.
-                        if let cost = session.cost?.label {
-                            Text(cost).font(DS.font(.sm).monospacedDigit()).foregroundStyle(Theme.textSecondary)
-                                .lineLimit(1).fixedSize()
-                        }
+                        costLabel
                         if let model, HelperWaterfall.shows(session) {
                             HelpersButton(session: session, model: model)
                         }
@@ -507,6 +511,14 @@ struct AgentCard: View {
                     Text(detail).font(DS.font(.base)).foregroundStyle(Theme.textSecondary).lineLimit(1)
                 }
             }
+        }
+    }
+
+    /// The cost so far, whole; it outranks the mode and model pills on every line 2.
+    @ViewBuilder private var costLabel: some View {
+        if let cost = session.cost?.label {
+            Text(cost).font(DS.font(.sm).monospacedDigit()).foregroundStyle(Theme.textSecondary)
+                .lineLimit(1).fixedSize()
         }
     }
 
@@ -540,6 +552,8 @@ struct AgentCard: View {
         case .warning(let n): warnings[n].font(DS.font(.sm, .medium)).foregroundStyle(tint).lineLimit(1).fixedSize()
         case .warningTruncating(let n): warnings[n].font(DS.font(.sm, .medium)).foregroundStyle(tint).lineLimit(1)
         case .model(let text): Badge(text, .neutral).fixedSize()
+        case .modelText(let text):
+            Text(text).font(DS.font(.sm)).foregroundStyle(Theme.textMuted).lineLimit(1).fixedSize()
         case .mode: modePill
         }
     }
