@@ -131,6 +131,39 @@ struct XRayTests {
         #expect(scan([Line.skills(content), Line.reply()]).result?.skills == about(content))
     }
 
+    @Test func skillListPerSkill() throws {
+        let first = "- release-notes: Writes release notes from the git log"
+        let content = first + "\n- deploy\n- deploy: \n"
+        let xray = try #require(scan([Line.skills(content), Line.reply()]).result)
+        let list = try #require(xray.skillList)
+        #expect(list.map(\.name) == ["release-notes", "deploy"])
+        #expect(list[0].tokens == about(first) && list[0].described && list[0].measured)
+        #expect(list[0].lead == SkillLead.hash("Writes release notes from the git log"))
+        #expect(list[1].described == false && list[1].measured && list[1].lead == nil)
+        #expect(xray.skills == about(content), "the Skills total is unchanged")
+    }
+
+    @Test func laterListingReplacesByName() throws {
+        let xray = try #require(scan([Line.skills("- deploy: Old text"), Line.skills("- deploy: Ships the build to staging today\n- audit: Checks"),
+                                      Line.reply()]).result)
+        let list = try #require(xray.skillList)
+        #expect(list.map(\.name) == ["deploy", "audit"])
+        #expect(list[0].tokens == about("- deploy: Ships the build to staging today"))
+    }
+
+    @Test func skillListFromNamesWithoutContent() throws {
+        let line = Line.attachment(["type": "skill_listing", "content": "- deploy: Ships it", "names": ["deploy", "audit", "two words"]])
+        let list = try #require(scan([line, Line.reply()]).result?.skillList)
+        #expect(list.map(\.name) == ["deploy", "audit"])
+        #expect(list[1].tokens == 0 && !list[1].described && !list[1].measured)
+    }
+
+    @Test func oldSavedXRayDecodes() throws {
+        let json = #"{"total":100,"model":"m","prompt":0,"skills":10,"instructions":[],"mcp":[],"systemAndTools":90}"#
+        let xray = try JSONDecoder().decode(HarnessXRay.self, from: Data(json.utf8))
+        #expect(xray.skillList == nil && xray.skills == 10)
+    }
+
     @Test func instructionFilesKeepPathAndTokensOnly() throws {
         let secret = "octocat-private-note " + String(repeating: "m", count: 300)
         let xray = try #require(scan([

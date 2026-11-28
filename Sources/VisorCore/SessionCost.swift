@@ -65,6 +65,31 @@ public struct TurnReply: Equatable, Codable, Sendable {
     }
 }
 
+/// A `/name` command the user ran (Claude Code writes `<command-name>/name</command-name>`
+/// as a user entry): only the name, if it is a safe skill name, and when.
+public struct SkillCommand: Equatable, Sendable {
+    static let maxHeld = 100
+    static let open = "<command-name>", close = "</command-name>"
+    public var name: String
+    public var at: Date
+
+    init?(_ object: [String: Any]) {
+        guard object["type"] as? String == "user", object["isSidechain"] as? Bool != true,
+              let message = object["message"] as? [String: Any],
+              let text = message["content"] as? String ?? (message["content"] as? [[String: Any]])?
+                .first(where: { $0["type"] as? String == "text" })?["text"] as? String,
+              let at = (object["timestamp"] as? String).flatMap(ISODate.parse) else { return nil }
+        let start = text.drop { $0.isWhitespace }
+        guard start.hasPrefix(Self.open) else { return nil }
+        let rest = start.dropFirst(Self.open.count).prefix(120)
+        guard let end = rest.range(of: Self.close) else { return nil }
+        var name = rest[..<end.lowerBound]
+        if name.hasPrefix("/") { name = name.dropFirst() }
+        guard SkillName.isSafe(String(name)) else { return nil }
+        (self.name, self.at) = (String(name), at)
+    }
+}
+
 /// Keeps a running cost per Claude Code session from its transcript and its
 /// subagents' transcripts (`<session>/subagents/*.jsonl`). Each read parses only
 /// the bytes appended since the last one. Not thread-safe: use it from one queue.
@@ -91,6 +116,8 @@ public final class SessionCostReader: @unchecked Sendable {
         var replyAfterPrompt = false
         /// Cold cache restarts of the main transcript by local day ("yyyy-MM-dd").
         var cold: [String: [ColdReply]] = [:]
+        /// `/name` commands of the main transcript not yet taken (capped).
+        var commands: [SkillCommand] = []
     }
 
     /// How Claude Code marks a helper's line in the main transcript (compact JSON).
@@ -111,8 +138,13 @@ public final class SessionCostReader: @unchecked Sendable {
     /// Days for cold restarts. `.autoupdatingCurrent` follows a time zone change.
     private let calendar: Calendar
 
-    public init(calendar: Calendar = .autoupdatingCurrent) {
+    /// Only `/name` commands written from then on are runs: an older transcript read from
+    /// the start (after a relaunch) must not count its commands again.
+    private let liveSince: Date
+
+    public init(calendar: Calendar = .autoupdatingCurrent, liveSince: Date = Date()) {
         self.calendar = calendar
+        self.liveSince = liveSince
     }
 
     /// A reply that started with a cold cache: it read about nothing (at most 5% of what it
@@ -184,6 +216,13 @@ public final class SessionCostReader: @unchecked Sendable {
         return TurnReply(promptAt: promptAt, promptIndex: tally.prompts, replyAfterPrompt: tally.replyAfterPrompt)
     }
 
+    /// The `/name` commands read since the last call (the names only, never text), for
+    /// `SkillStats.record`, which counts only those the X-ray lists.
+    public func takeSkillCommands(session: String) -> [SkillCommand] {
+        defer { tallies[session]?.commands = [] }
+        return tallies[session]?.commands ?? []
+    }
+
     /// The session's harness X-ray, once its first reply has been read.
     public func xray(session: String) -> HarnessXRay? {
         guard let tally = tallies[session] else { return nil }
@@ -229,12 +268,17 @@ public final class SessionCostReader: @unchecked Sendable {
             if let helperID { HelperStats.countTools(in: data, id: helperID, seen: &tally.toolsSeen, into: &tally.helpers) }
             TranscriptUsage.forEachUsageLine(in: data, prompts: helperID == nil) { line, user in
                 // A real prompt starts a turn: the reply so far is the previous turn's.
-                if user, let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
-                   let stamp = TurnReply.promptStamp(object) {
-                    tally.prompts += 1
-                    tally.promptAt = stamp
-                    tally.replyAfterPrompt = false
-                    return
+                if user, let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any] {
+                    if helperID == nil, tally.commands.count < SkillCommand.maxHeld, let command = SkillCommand(object),
+                       command.at >= liveSince {
+                        tally.commands.append(command)
+                    }
+                    if let stamp = TurnReply.promptStamp(object) {
+                        tally.prompts += 1
+                        tally.promptAt = stamp
+                        tally.replyAfterPrompt = false
+                        return
+                    }
                 }
                 guard let (key, usage) = TranscriptUsage.parse(line: line) else { return }
                 if let helperID { tally.helpers[helperID, default: HelperStats()].context(usage) }

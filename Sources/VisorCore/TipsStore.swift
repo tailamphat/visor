@@ -22,10 +22,13 @@ public struct TipsState: Codable, Equatable, Sendable {
     public internal(set) var seen: [String: String] = [:]
     /// Project -> skill -> day -> runs.
     public internal(set) var runs: [String: [String: [String: Int]]] = [:]
+    /// The first day runs were counted ("yyyy-MM-dd"): "no runs in 30 days" only means
+    /// something once 30 days have been watched.
+    public internal(set) var since: String?
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case dismissed, off, seen, runs }
+    enum CodingKeys: String, CodingKey { case dismissed, off, seen, runs, since }
 
     /// Each field on its own, so one bad field (or an unknown kind) doesn't lose the rest;
     /// everything then goes through the same checks as a live update.
@@ -36,6 +39,7 @@ public struct TipsState: Codable, Equatable, Sendable {
         off = Set(kinds.compactMap(TipKind.init(rawValue:)))
         seen = ((try? c.decodeIfPresent([String: String].self, forKey: .seen)) ?? nil) ?? [:]
         runs = ((try? c.decodeIfPresent([String: [String: [String: Int]]].self, forKey: .runs)) ?? nil) ?? [:]
+        since = (try? c.decodeIfPresent(String.self, forKey: .since)) ?? nil
         sanitize(now: nil, calendar: nil)
     }
 
@@ -45,6 +49,7 @@ public struct TipsState: Codable, Equatable, Sendable {
         try c.encode(off.map(\.rawValue).sorted(), forKey: .off)
         try c.encode(seen, forKey: .seen)
         try c.encode(runs, forKey: .runs)
+        try c.encodeIfPresent(since, forKey: .since)
     }
 
     /// Counts one run of `skill` in `project` today. Only names the caller discovered
@@ -63,6 +68,11 @@ public struct TipsState: Codable, Equatable, Sendable {
         let count = skills[skill]?[day] ?? 0
         skills[skill, default: [:]][day] = min(Self.maxRunsPerDay, max(0, count) + 1)
         runs[project] = skills
+    }
+
+    /// Marks today as the first counted day, once; later calls change nothing.
+    public mutating func startTracking(now: Date, calendar: Calendar) {
+        if since == nil { since = TipDay.key(now, calendar: calendar) }
     }
 
     /// Runs of `skill` in the kept days, in one project or (nil) all of them.
@@ -97,10 +107,13 @@ public struct TipsState: Codable, Equatable, Sendable {
     mutating func sanitize(now: Date?, calendar: Calendar?) {
         var latestDay = "9999-12-31"
         var latestDate = Date.distantFuture
+        var today = latestDay
         if let now, let calendar {
             latestDate = now.addingTimeInterval(TipRules.clockSlack)
             latestDay = TipDay.key(calendar.date(byAdding: .day, value: 1, to: now) ?? now, calendar: calendar)
+            today = TipDay.key(now, calendar: calendar)
         }
+        if let day = since, !TipDay.isKey(day) || day > today { since = nil }
         dismissed = Self.newest(dismissed.filter {
             TipKey.isID($0.key) && $0.value.timeIntervalSince1970.isFinite && $0.value <= latestDate
         })

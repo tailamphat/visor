@@ -64,16 +64,27 @@ public struct Tip: Equatable, Sendable, Identifiable {
             step: "Its tools add \(short(tokens)) tokens to each session. Turn it off for this project if you don't need it.")
     }
 
-    public static func skillUnused(agent: TipAgent, project: String, skill: String, tokens: Int, known: Set<String>) -> Tip? {
-        Tip(.skillUnused, agent, project, subject: skill, known: known, numbers: [tokens],
+    /// `tokens` nil: the listing gave the name without a line to measure.
+    public static func skillUnused(agent: TipAgent, project: String, skill: String, tokens: Int?, known: Set<String>) -> Tip? {
+        Tip(.skillUnused, agent, project, subject: skill, known: known, numbers: tokens.map { [$0] } ?? [],
             title: "\(skill): no runs in 30 days",
-            step: "Its listing adds \(short(tokens)) tokens to each session. Remove it if you don't need it.")
+            step: (tokens.map { "Its listing adds \(short($0)) tokens to each session. " } ?? "") + "Remove it if you don't need it.")
     }
 
     public static func skillOverlap(agent: TipAgent, project: String, skill: String, other: String, known: Set<String>) -> Tip? {
         Tip(.skillOverlap, agent, project, subject: skill, names: [other], known: known, numbers: [],
             title: "\(skill) overlaps \(other)",
             step: "Similar names or descriptions make the agent pick the wrong one. Merge them or make each description distinct.")
+    }
+
+    /// One tip per skill, naming every skill it overlaps (the first, then a count past two).
+    public static func skillOverlap(agent: TipAgent, project: String, skill: String, others: [String], known: Set<String>) -> Tip? {
+        guard let first = others.first else { return nil }
+        if others.count == 1 { return skillOverlap(agent: agent, project: project, skill: skill, other: first, known: known) }
+        let rest = others.count == 2 ? others[1] : "\(others.count - 1) more"
+        return Tip(.skillOverlap, agent, project, subject: skill, names: others, known: known, numbers: [others.count],
+                   title: "\(skill) overlaps \(first) and \(rest)",
+                   step: "Similar names or descriptions make the agent pick the wrong one. Merge them or make each description distinct.")
     }
 
     public static func skillTooLong(agent: TipAgent, project: String, skill: String, tokens: Int, limit: Int, known: Set<String>) -> Tip? {
@@ -98,8 +109,9 @@ enum TipKey {
     static func group(project: String, kind: TipKind) -> String { "\(project)|\(kind.rawValue)" }
 
     /// A skill or server name: `[A-Za-z0-9:_./@-]{1,80}`, and not shaped like a key
-    /// (30+ characters mixing upper case, lower case and digits). Anything else (a
-    /// sentence, a newline, a token) is never stored or shown.
+    /// (20+ characters mixing upper case, lower case and digits, an opaque run, a long
+    /// upper-case run, or any shape KeyShapes knows, also across separators). Anything else (a sentence, a newline, a token) is never
+    /// stored or shown.
     static func isName(_ name: String) -> Bool {
         let utf8 = name.utf8
         guard (1...80).contains(utf8.count) else { return false }
@@ -113,7 +125,48 @@ enum TipKey {
             default: return false
             }
         }
-        return !(utf8.count >= 30 && upper && lower && digit)
+        // Mixed case with digits from 20 characters reads as a token, however it is split.
+        guard !(utf8.count >= 20 && upper && lower && digit), !hasOpaqueRun(utf8), !hasUpperRun(utf8) else { return false }
+        // KeyShapes wants a boundary before a key, which "_" or a letter isn't: check the
+        // name with its separators as spaces too.
+        let spaced = String(decoding: utf8.map { [0x3A, 0x5F, 0x2E, 0x2F, 0x40, 0x2D].contains($0) ? 0x20 : $0 }, as: UTF8.self)
+        return KeyShapes.kinds(in: name).isEmpty && KeyShapes.kinds(in: spaced).isEmpty
+    }
+
+    /// 16+ upper-case letters and digits in a row, with a letter: an access key id body,
+    /// even glued onto a word.
+    static func hasUpperRun(_ utf8: String.UTF8View) -> Bool {
+        var length = 0, letter = false
+        for c in utf8 {
+            switch c {
+            case 0x41...0x5A: letter = true; length += 1
+            case 0x30...0x39: length += 1
+            default: (length, letter) = (0, false)
+            }
+            if length >= 16 && letter { return true }
+        }
+        return false
+    }
+
+    /// A segment between separators (`- _ . : / @`) of 24+ characters made only of hex,
+    /// or of letters mixed with digits: a SHA or a token, which KeyShapes leaves alone
+    /// on purpose (hashes are common in commands) but a name must never carry.
+    static func hasOpaqueRun(_ utf8: String.UTF8View) -> Bool {
+        var length = 0, hex = true, letter = false, digit = false
+        func opaque() -> Bool { length >= 24 && (hex || (letter && digit)) }
+        for c in utf8 {
+            switch c {
+            case 0x30...0x39: digit = true
+            case 0x41...0x46, 0x61...0x66: letter = true
+            case 0x41...0x5A, 0x61...0x7A: letter = true; hex = false
+            default:
+                if opaque() { return true }
+                (length, hex, letter, digit) = (0, true, false, false)
+                continue
+            }
+            length += 1
+        }
+        return opaque()
     }
 
     /// A cwd: absolute, at most 1024 bytes, no control characters.

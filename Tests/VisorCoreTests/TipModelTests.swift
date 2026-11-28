@@ -63,6 +63,19 @@ struct TipModelTests {
         #expect(tip.step == "Similar names or descriptions make the agent pick the wrong one. Merge them or make each description distinct.")
     }
 
+    @Test func skillUnusedWithoutTokens() throws {
+        let tip = try #require(Tip.skillUnused(agent: .claude, project: project, skill: "deploy", tokens: nil, known: tipKnown))
+        #expect(tip.numbers == [] && tip.step == "Remove it if you don't need it.")
+    }
+
+    @Test func skillOverlapNamesEveryOther() throws {
+        let two = try #require(Tip.skillOverlap(agent: .claude, project: project, skill: "deploy", others: ["deploy-prod", "ship"], known: tipKnown))
+        #expect(two.title == "deploy overlaps deploy-prod and ship" && two.numbers == [2])
+        let three = try #require(Tip.skillOverlap(agent: .claude, project: project, skill: "deploy", others: ["deploy-prod", "ship", "s"], known: tipKnown))
+        #expect(three.title == "deploy overlaps deploy-prod and 2 more")
+        #expect(Tip.skillOverlap(agent: .claude, project: project, skill: "deploy", others: [], known: tipKnown) == nil)
+    }
+
     @Test func skillTooLongWording() throws {
         let tip = try #require(Tip.skillTooLong(agent: .claude, project: project, skill: "deploy", tokens: 640, limit: 250, known: tipKnown))
         #expect(tip.numbers == [640, 250])

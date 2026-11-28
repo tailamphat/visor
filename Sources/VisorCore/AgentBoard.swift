@@ -595,9 +595,11 @@ public struct AgentBoard: Equatable, Sendable {
         }
     }
 
-    /// The session's harness X-ray: the first one stays, later reads can't change it.
+    /// The session's harness X-ray: the first one stays, later reads can't change it (except to add a skill list).
     public mutating func setXRay(_ xray: HarnessXRay, session id: String) {
-        guard let i = sessions.firstIndex(where: { $0.id == id }), sessions[i].xray == nil else { return }
+        // A saved X-ray from before skill lists existed is replaced once by a fresh read.
+        guard let i = sessions.firstIndex(where: { $0.id == id }),
+              sessions[i].xray == nil || (sessions[i].xray?.skillList == nil && xray.skillList != nil) else { return }
         sessions[i].xray = xray
     }
 
@@ -622,6 +624,10 @@ public struct AgentBoard: Equatable, Sendable {
         case "WebFetch": detail = first("url").flatMap { URL(string: $0)?.host }
         case "WebSearch": detail = first("query")
         case "Task", "Agent": detail = first("description")
+        case "Skill":
+            // Only a plain, key-free name shows; anything else stays a bare "Skill".
+            guard let name = first("skill"), SkillName.isSafe(name) else { return tool }
+            return "\(tool): \(SkillName.shown(name))"
         default: detail = nil
         }
         guard let detail else { return tool }

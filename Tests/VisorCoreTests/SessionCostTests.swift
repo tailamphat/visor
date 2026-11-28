@@ -183,6 +183,22 @@ struct SessionCostTests {
         #"{"type":"assistant","requestId":"req_\#(id)","timestamp":"\#(stamp)","message":{"id":"msg_\#(id)","model":"claude-opus-4-5","usage":{"input_tokens":10,"output_tokens":5}}}"#
     }
 
+    @Test func skillCommandsAreTakenOnceAndOnlyLive() throws {
+        let live = try #require(ISODate.parse("2026-11-23T10:00:00.000Z"))
+        try write([prompt("<command-name>/deploy</command-name>", at: "2026-11-23T09:59:00.000Z"),
+                   prompt("<command-name>/release-notes</command-name>\\n<command-message>release-notes</command-message>", at: "2026-11-23T10:00:05.000Z"),
+                   prompt("/deploy please", at: "2026-11-23T10:00:06.000Z"),
+                   prompt("<command-name>/deploy</command-name>", at: "2026-11-23T10:00:07.000Z", extra: #""isSidechain":true,"#),
+                   prompt("<command-name>/fix the bug</command-name>", at: "2026-11-23T10:00:08.000Z"),
+                   prompt("  <command-name>acme:audit</command-name>", at: "2026-11-23T10:00:09.000Z")])
+        let reader = SessionCostReader(liveSince: live)
+        _ = reader.read(transcript: path, session: "s1")
+        let taken = reader.takeSkillCommands(session: "s1")
+        #expect(taken.map(\.name) == ["release-notes", "acme:audit"])
+        #expect(taken.first?.at == ISODate.parse("2026-11-23T10:00:05.000Z"))
+        #expect(reader.takeSkillCommands(session: "s1").isEmpty)
+    }
+
     @Test func lastTurnFollowsTranscriptOrder() throws {
         try write([prompt("one", at: "2026-11-23T10:00:00.000Z"), reply("a", at: "2026-11-23T10:00:02.000Z"),
                    prompt("two", at: "2026-11-23T10:00:05.000Z")])

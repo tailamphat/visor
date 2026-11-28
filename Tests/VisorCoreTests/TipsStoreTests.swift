@@ -21,6 +21,7 @@ struct TipsStoreTests {
 
     func sample() -> TipsState {
         var state = TipsState()
+        state.startTracking(now: now, calendar: calendar)
         let tip = Tip.unusedMCP(agent: .claude, project: project, server: "github", tokens: 9_400, sessions: 5, known: tipKnown)!
         TipRules.gotIt(tip, in: &state, now: now)
         TipRules.markSeen([tip], in: &state, now: now, calendar: calendar)
@@ -115,10 +116,29 @@ struct TipsStoreTests {
         #expect(Date().timeIntervalSince(started) < 1)
     }
 
+    @Test func sinceRoundTripsAndSurvivesTrim() throws {
+        var state = TipsState()
+        let earlier = calendar.date(byAdding: .day, value: -40, to: now)!
+        state.startTracking(now: earlier, calendar: calendar)
+        state.startTracking(now: now, calendar: calendar)
+        #expect(state.since == TipDay.key(earlier, calendar: calendar))
+        state.trim(now: now, calendar: calendar)
+        #expect(state.since == TipDay.key(earlier, calendar: calendar))
+        let url = try folder().appendingPathComponent("tips.json")
+        try JSONEncoder().encode(state).write(to: url)
+        #expect(TipsStore.load(url, now: now, calendar: calendar).since == state.since)
+        for bad in ["bad", "2026-11-29", "2027-01-01"] {
+            try JSONSerialization.data(withJSONObject: ["since": bad]).write(to: url)
+            #expect(TipsStore.load(url, now: now, calendar: calendar).since == nil, "\(bad)")
+        }
+        try JSONSerialization.data(withJSONObject: ["since": "2026-11-28"]).write(to: url)
+        #expect(TipsStore.load(url, now: now, calendar: calendar).since == "2026-11-28")
+    }
+
     @Test func savedJSONHoldsOnlySchemaKeys() throws {
         let data = try JSONEncoder().encode(sample())
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(Set(object.keys).isSubset(of: ["dismissed", "off", "seen", "runs"]))
+        #expect(Set(object.keys).isSubset(of: ["dismissed", "off", "seen", "runs", "since"]))
     }
 
     @Test func rejectsNonIdentifierNames() {

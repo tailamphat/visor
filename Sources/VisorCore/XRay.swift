@@ -15,6 +15,24 @@ public struct XRayServer: Equatable, Codable, Sendable {
     public var tools: Int
 }
 
+/// One skill the harness listed before the first prompt: its name (a plain identifier,
+/// see `TipKey.isName`), what its listing line costs, and whether it has a description.
+/// The description itself is never kept, only a hash of its first words (`SkillLead`).
+public struct XRaySkill: Equatable, Codable, Sendable {
+    public var name: String
+    /// About: its listing line's bytes / 4.
+    public var tokens: Int
+    public var described: Bool
+    /// `SkillLead.hash` of its description, to spot two skills that start alike.
+    public var lead: UInt64?
+    /// It had a line in the listing's text; a name listed without one can't be judged.
+    public var measured: Bool
+
+    public init(name: String, tokens: Int, described: Bool, lead: UInt64?, measured: Bool) {
+        (self.name, self.tokens, self.described, self.lead, self.measured) = (name, tokens, described, lead, measured)
+    }
+}
+
 /// One line of the X-ray, ready to show: the total is exact, every part "about".
 public struct XRayRow: Equatable, Sendable {
     public enum Kind: Equatable, Sendable { case total, systemAndTools, mcp, instructions, skills, prompt }
@@ -40,6 +58,8 @@ public struct HarnessXRay: Equatable, Codable, Sendable {
     public var mcp: [XRayServer]
     /// About: what is left, the system prompt and built-in tools.
     public var systemAndTools: Int
+    /// One entry per listed skill, in listing order. Nil in X-rays saved before it existed.
+    public var skillList: [XRaySkill]? = nil
 
     public var instructionTokens: Int { instructions.reduce(0) { $0 + $1.tokens } }
     public var mcpTokens: Int { mcp.reduce(0) { $0 + $1.tokens } }
@@ -78,6 +98,7 @@ public struct XRayScanner: Sendable {
     /// Instruction blocks by server name as listed.
     private var blocks: [String: Int] = [:]
     private var skills = 0
+    private var skillList: [XRaySkill] = []
     private var files: [XRayFile] = []
     private var prompt = 0
 
@@ -165,6 +186,7 @@ public struct XRayScanner: Sendable {
             for name in attachment["removedNames"] as? [String] ?? [] { blocks[name] = nil }
         case "skill_listing":
             skills += Self.bytes(attachment["content"] as? String)
+            addSkills(content: attachment["content"] as? String ?? "", names: attachment["names"] as? [String])
         case "instructions":
             var listed = attachment["files"] as? [[String: Any]] ?? []
             if listed.isEmpty, attachment["path"] != nil { listed = [attachment] }
@@ -179,6 +201,50 @@ public struct XRayScanner: Sendable {
             }
         default:
             break
+        }
+    }
+
+    /// Most skills a session keeps a row for.
+    static let maxSkills = 200
+
+    /// `- name: description` lines (a line without "- " continues the one before), named
+    /// in the order of `names` when the listing gives them; a later listing replaces a
+    /// skill by name. Names that aren't plain identifiers are left out.
+    private mutating func addSkills(content: String, names: [String]?) {
+        var parsed: [(name: String, bytes: Int, description: Substring)] = []
+        for line in content.split(separator: "\n", omittingEmptySubsequences: true) {
+            guard line.hasPrefix("- ") else {
+                if !parsed.isEmpty { parsed[parsed.count - 1].bytes += line.utf8.count + 1 }
+                continue
+            }
+            let body = line.dropFirst(2)
+            var name = body, description = Substring("")
+            if let colon = body.range(of: ": ") {
+                (name, description) = (body[..<colon.lowerBound], body[colon.upperBound...])
+            } else if body.hasSuffix(":") {
+                name = body.dropLast()
+            }
+            parsed.append((String(name.trimmingCharacters(in: .whitespaces)), line.utf8.count, description))
+        }
+        var found: [String: XRaySkill] = [:]
+        var order: [String] = []
+        for entry in parsed where SkillName.isSafe(entry.name) {
+            let text = entry.description.trimmingCharacters(in: .whitespaces)
+            if found[entry.name] == nil { order.append(entry.name) }
+            found[entry.name] = XRaySkill(name: entry.name, tokens: HarnessXRay.estimate(bytes: entry.bytes),
+                                          described: !text.isEmpty, lead: SkillLead.hash(text), measured: true)
+        }
+        if let names {
+            let listed = Array(names.prefix(Self.maxSkills * 2).filter { SkillName.isSafe($0) }.prefix(Self.maxSkills))
+            order = listed + order.filter { !listed.contains($0) }
+        }
+        for name in order {
+            let skill = found[name] ?? XRaySkill(name: name, tokens: 0, described: false, lead: nil, measured: false)
+            if let index = skillList.firstIndex(where: { $0.name == name }) {
+                if skill.measured || !skillList[index].measured { skillList[index] = skill }
+            } else if skillList.count < Self.maxSkills {
+                skillList.append(skill)
+            }
         }
     }
 
@@ -241,6 +307,6 @@ public struct XRayScanner: Sendable {
         let parts = mcp.reduce(0) { $0 + $1.tokens } + files.reduce(0) { $0 + $1.tokens } + skills + prompt
         mcp.sort { $0.tokens != $1.tokens ? $0.tokens > $1.tokens : $0.name < $1.name }
         return HarnessXRay(total: total, model: model, prompt: prompt, skills: skills, instructions: files,
-                           mcp: mcp, systemAndTools: max(0, total - parts))
+                           mcp: mcp, systemAndTools: max(0, total - parts), skillList: skillList)
     }
 }
