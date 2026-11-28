@@ -89,6 +89,8 @@ public final class SessionCostReader: @unchecked Sendable {
         var prompts = 0
         var promptAt: Date?
         var replyAfterPrompt = false
+        /// Cold cache restarts of the main transcript by local day ("yyyy-MM-dd").
+        var cold: [String: [ColdReply]] = [:]
     }
 
     /// How Claude Code marks a helper's line in the main transcript (compact JSON).
@@ -106,8 +108,21 @@ public final class SessionCostReader: @unchecked Sendable {
     private var tallies: [String: Tally] = [:]
     /// Bytes the last `read` consumed, for tests.
     public private(set) var lastBytesRead = 0
+    /// Days for cold restarts. `.autoupdatingCurrent` follows a time zone change.
+    private let calendar: Calendar
 
-    public init() {}
+    public init(calendar: Calendar = .autoupdatingCurrent) {
+        self.calendar = calendar
+    }
+
+    /// A reply that started with a cold cache: it read about nothing (at most 5% of what it
+    /// wrote), wrote at least `ColdTally.minWrite`, and came later than the cache window of
+    /// the reply before it. The gap keeps out a compact or a model switch, which also start cold.
+    static func isCold(_ reply: TokenUsage, after previous: TokenUsage) -> Bool {
+        let write = reply.cacheWrite5m + reply.cacheWrite1h
+        return write >= ColdTally.minWrite && reply.cacheRead * 20 <= write
+            && reply.timestamp.timeIntervalSince(previous.timestamp) > CacheClock.window(for: previous)
+    }
 
     /// The session's cost after reading whatever is new; nil when the transcript can't be read.
     public func read(transcript path: String, session: String) -> SessionCost? {
@@ -151,6 +166,16 @@ public final class SessionCostReader: @unchecked Sendable {
     /// The newest reply of the session's own transcript, for the cache clock.
     public func lastReply(session: String) -> TokenUsage? {
         tallies[session]?.lastReply
+    }
+
+    /// The session's cold cache restarts by local day ("yyyy-MM-dd").
+    public func coldRestarts(session: String) -> [String: ColdTally] {
+        (tallies[session]?.cold ?? [:]).mapValues(ColdTally.init)
+    }
+
+    /// The session's cold replies by local day, for `ColdRestartLedger`.
+    public func coldReplies(session: String) -> [String: [ColdReply]] {
+        tallies[session]?.cold ?? [:]
     }
 
     /// The main transcript's last reply against its newest real prompt; nil before any prompt is read.
@@ -219,6 +244,14 @@ public final class SessionCostReader: @unchecked Sendable {
                 // A helper's (sidechain) line in the main transcript is the helper's model and cache, not the session's.
                 if helperID == nil, !HelperStats.isSynthetic(usage),
                    usage.timestamp >= (tally.lastReply?.timestamp ?? .distantPast), !Self.isSidechain(line) {
+                    if let previous = tally.lastReply, Self.isCold(usage, after: previous) {
+                        let tokens = usage.cacheWrite5m + usage.cacheWrite1h
+                        // By response id, so a forked transcript's copy is the same reply.
+                        let id = key?.hashValue ?? "\(usage.timestamp.timeIntervalSince1970):\(tokens)".hashValue
+                        tally.cold[TipDay.key(usage.timestamp, calendar: calendar), default: []].append(
+                            ColdReply(id: id, tokens: tokens, at: usage.timestamp,
+                                      longWindow: CacheClock.window(for: previous) > CacheClock.fiveMinutes))
+                    }
                     tally.lastReply = usage
                     tally.replyAfterPrompt = true
                 }

@@ -103,6 +103,15 @@ struct XRayAdviceTests {
         #expect(MCPAdvice.make(current: xray([("slack", 3_000), ("figma", 12_000)]), project: "web-shop", past: sessions)?.server == "figma")
     }
 
+    @Test func allReturnsEveryQualifyingServer() {
+        let both = ["figma": 12_000, "slack": 3_000]
+        let sessions = (0..<5).map { _ in past(both) }
+        let current = xray([("slack", 3_000), ("figma", 12_000)])
+        let all = MCPAdvice.all(current: current, project: "web-shop", past: sessions)
+        #expect(all.map(\.server) == ["figma", "slack"])
+        #expect(MCPAdvice.make(current: current, project: "web-shop", past: sessions) == all.first)
+    }
+
     @Test func displayNameMatchesToolId() throws {
         let path = try write("a", Past.session(listing: ["mcp__claude_ai_Figma__get"], calls: ["mcp__claude_ai_Figma__get"]))
         let session = try #require(PastSessionScan.read(path))

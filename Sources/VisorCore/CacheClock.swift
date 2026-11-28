@@ -9,8 +9,8 @@ public enum CacheClock {
         case cold(rereadTokens: Int, dollars: Double)
     }
 
-    static let fiveMinutes = 300.0
-    static let oneHour = 3600.0
+    static let fiveMinutes = ToolFacts.seconds(.claude, .cacheWindowDefault) ?? 300
+    static let oneHour = ToolFacts.seconds(.claude, .cacheWindowLong) ?? 3600
 
     /// The cache lives 5 minutes, or 1 hour when the reply wrote any 1-hour cache.
     public static func window(for usage: TokenUsage) -> TimeInterval {

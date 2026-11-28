@@ -163,18 +163,23 @@ public struct MCPAdvice: Equatable, Sendable {
     /// The biggest server in `current` (at least `minTokens`) that at least `minSessions` of
     /// `past` listed and at least 80% of those didn't call.
     public static func make(current: HarnessXRay, project: String, past: [PastSession]) -> MCPAdvice? {
-        var best: MCPAdvice?
+        all(current: current, project: project, past: past).first
+    }
+
+    /// Every such server, biggest first (ties keep the X-ray's order).
+    public static func all(current: HarnessXRay, project: String, past: [PastSession]) -> [MCPAdvice] {
+        var found: [MCPAdvice] = []
         for server in current.mcp where server.tokens >= minTokens {
             let key = XRayScanner.key(server.name)
             let listing = past.filter { $0.servers[key] != nil }
             guard listing.count >= minSessions else { continue }
             let notCalled = listing.filter { !$0.called.contains(key) }.count
             guard notCalled * 5 >= listing.count * 4 else { continue }
-            if best.map({ server.tokens > $0.tokens }) ?? true {
-                best = MCPAdvice(server: server.name, tokens: server.tokens, notCalled: notCalled, sessions: listing.count, project: project)
-            }
+            let advice = MCPAdvice(server: server.name, tokens: server.tokens, notCalled: notCalled, sessions: listing.count, project: project)
+            let index = found.firstIndex { server.tokens > $0.tokens } ?? found.endIndex
+            found.insert(advice, at: index)
         }
-        return best
+        return found
     }
 }
 
