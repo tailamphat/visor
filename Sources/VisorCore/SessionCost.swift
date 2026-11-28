@@ -91,6 +91,18 @@ public final class SessionCostReader: @unchecked Sendable {
         var replyAfterPrompt = false
     }
 
+    /// How Claude Code marks a helper's line in the main transcript (compact JSON).
+    private static let sidechainMarker = Array(#""isSidechain":true"#.utf8)
+
+    /// The line is a helper's (memmem, as in `TranscriptUsage.forEachUsageLine`).
+    static func isSidechain(_ line: Data) -> Bool {
+        let marker = sidechainMarker
+        return line.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return false }
+            return memmem(base, raw.count, marker, marker.count) != nil
+        }
+    }
+
     private var tallies: [String: Tally] = [:]
     /// Bytes the last `read` consumed, for tests.
     public private(set) var lastBytesRead = 0
@@ -204,8 +216,9 @@ public final class SessionCostReader: @unchecked Sendable {
                 if let key, !tally.seen.insert(key.hashValue).inserted { return }
                 if let helperID { tally.helpers[helperID, default: HelperStats()].add(usage) }
                 // A "<synthetic>" reply (API error, interrupt) used no cache: the cache clock keeps the real one.
+                // A helper's (sidechain) line in the main transcript is the helper's model and cache, not the session's.
                 if helperID == nil, !HelperStats.isSynthetic(usage),
-                   usage.timestamp >= (tally.lastReply?.timestamp ?? .distantPast) {
+                   usage.timestamp >= (tally.lastReply?.timestamp ?? .distantPast), !Self.isSidechain(line) {
                     tally.lastReply = usage
                     tally.replyAfterPrompt = true
                 }

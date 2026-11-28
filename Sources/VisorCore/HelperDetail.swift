@@ -74,9 +74,6 @@ public struct HelperDetail: Equatable, Sendable {
 
     /// "sonnet" from "claude-sonnet-4-5-20250929" or "claude-3-7-sonnet-20250219"; other names as they are.
     public static func modelLabel(_ name: String) -> String {
-        let lower = name.lowercased()
-        guard lower.hasPrefix("claude-") else { return String(name.prefix(HelperStats.maxName)) }
-        let parts = lower.dropFirst("claude-".count).split(separator: "-")
-        return parts.first { Int($0) == nil }.map(String.init) ?? lower
+        ModelLabel.short(name) ?? String(name.prefix(HelperStats.maxName))
     }
 }

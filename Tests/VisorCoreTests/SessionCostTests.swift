@@ -302,4 +302,26 @@ struct SessionCostLastReplyTests {
         #expect(reader.lastReply(session: "s1")?.model == "claude-opus-4-5")
         #expect(reader.lastReply(session: "s1")?.cacheRead == 500)
     }
+
+    /// A helper's (sidechain) reply written into the main transcript counts for cost,
+    /// but is not the session's last reply: its model and cache are the helper's.
+    @Test func sidechainReplyIsNotTheLastReply() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("visor-side-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let path = dir.appendingPathComponent("s1.jsonl").path
+        let side = line("h", at: "2026-11-23T10:03:00Z", read: 99)
+            .replacingOccurrences(of: "claude-opus-4-5", with: "claude-haiku-4-5")
+            .replacingOccurrences(of: #"{"type":"assistant""#, with: #"{"isSidechain":true,"type":"assistant""#)
+        try Data((line("1", at: "2026-11-23T10:01:00Z", read: 500) + "\n" + side + "\n").utf8).write(to: URL(fileURLWithPath: path))
+        let reader = SessionCostReader()
+        let cost = reader.read(transcript: path, session: "s1")
+        #expect(reader.lastReply(session: "s1")?.model == "claude-opus-4-5")
+        #expect(reader.lastReply(session: "s1")?.cacheRead == 500)
+        #expect((cost?.tokens ?? 0) > 0 && side.contains("isSidechain"))
+        let both = try #require(cost)
+        let mainOnly = SessionCostReader()
+        let one = dir.appendingPathComponent("s2.jsonl").path
+        try Data((line("1", at: "2026-11-23T10:01:00Z", read: 500) + "\n").utf8).write(to: URL(fileURLWithPath: one))
+        #expect(both.tokens > (mainOnly.read(transcript: one, session: "s2")?.tokens ?? 0))
+    }
 }

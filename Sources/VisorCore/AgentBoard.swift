@@ -92,6 +92,32 @@ public struct AgentSession: Equatable, Sendable, Identifiable, Codable {
     public var mode: PermissionMode?
     /// The bypass peek was already taken for this session (see `AgentBoard.takeModePeek`).
     var modePeeked: Bool?
+    /// Its model's short label (`ModelLabel`), from its last reply; nil when its agent exposes none.
+    public var model: String?
+    /// The label before the latest change; nil until the model changes mid-session.
+    public var previousModel: String?
+    /// The model change peek: false while one waits, true once taken, nil when none (see `AgentBoard.takeModelPeek`).
+    var modelPeeked: Bool?
+    /// A label was read since launch. Saved in sessions.json like the rest, but
+    /// `AgentBoard.restored` clears it, so the first read after a restart is only a baseline.
+    var modelSeen: Bool?
+
+    /// Notes the model of its latest reply. The first label is the baseline; a later
+    /// different one is a change and arms one peek. Placeholders and unknowns are skipped.
+    /// The first read after a restore that differs from the saved label drops any
+    /// pending peek too: the switch it would show is no longer the latest.
+    public mutating func noteModel(_ raw: String?) {
+        guard let label = ModelLabel.short(raw) else { return }
+        defer { model = label; modelSeen = true }
+        guard let model, model != label else { return }
+        guard modelSeen == true else {
+            previousModel = nil
+            modelPeeked = nil
+            return
+        }
+        previousModel = model
+        modelPeeked = false
+    }
 
     /// How full the context window is, 0-100; nil when unknown.
     public var contextPercent: Double? {
@@ -378,6 +404,8 @@ public struct AgentBoard: Equatable, Sendable {
             board.sessions[i].contextTokens = nil
             // The cost may have grown meanwhile; the next read counts it again.
             board.sessions[i].cost = nil
+            // The model may have changed meanwhile, unseen: the next read is only a baseline.
+            board.sessions[i].modelSeen = nil
             switch board.sessions[i].state {
             case .working, .needsApproval: board.sessions[i].state = .idle
             case .idle, .asking, .needsInput, .done: break
@@ -506,6 +534,13 @@ public struct AgentBoard: Equatable, Sendable {
         sessions[i].cost = cost
         if let lastReply { sessions[i].lastReply = lastReply }
         if let turn { sessions[i].replyTurn = turn }
+        sessions[i].noteModel(lastReply?.model)
+    }
+
+    /// A session's model from its agent's own record (any agent; `noteModel` rules).
+    public mutating func setModel(_ raw: String?, session id: String) {
+        guard let i = sessions.firstIndex(where: { $0.id == id }) else { return }
+        sessions[i].noteModel(raw)
     }
 
     /// The Agents list's groups: one per agent, Claude Code first; within a group,
@@ -621,11 +656,26 @@ extension AgentBoard {
         return true
     }
 
+    /// True once per model change mid-session; marks it taken.
+    public mutating func takeModelPeek(id: String) -> Bool {
+        guard let i = sessions.firstIndex(where: { $0.id == id }),
+              sessions[i].previousModel != nil, sessions[i].modelPeeked == false else { return false }
+        sessions[i].modelPeeked = true
+        return true
+    }
+
+    /// A model peek taken but replaced before it could be seen: offer it again.
+    public mutating func rearmModelPeek(id: String) {
+        guard let i = sessions.firstIndex(where: { $0.id == id }), sessions[i].previousModel != nil else { return }
+        sessions[i].modelPeeked = false
+    }
+
     public func differsVisibly(from other: AgentBoard) -> Bool {
         guard sessions.count == other.sessions.count else { return true }
         return zip(sessions, other.sessions).contains { a, b in
             a.id != b.id || a.cwd != b.cwd || a.state != b.state || a.since != b.since
                 || a.agent != b.agent || a.mode != b.mode || a.host != b.host || a.task != b.task
+                || a.model != b.model || a.previousModel != b.previousModel
                 || a.contextPercent.map { Int($0) } != b.contextPercent.map { Int($0) }
                 || Self.helpersDiffer(a.helperList, b.helperList) || a.cost?.label != b.cost?.label || a.xray != b.xray
                 // The last reply shows only in the cache line, so mid-turn replies don't redraw.
