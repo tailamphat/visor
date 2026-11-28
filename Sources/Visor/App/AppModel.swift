@@ -82,8 +82,14 @@ final class AppModel {
     // Notch state
     var expanded = false {
         // The turn summary is for the moment it finished; once the notch closes it's gone.
-        didSet { if !expanded && oldValue { summary = nil; helpersOpen = nil; mcpOpen = false; harnessOpen = false; radarPlans = false } }
+        didSet {
+            guard !expanded && oldValue else { return }
+            summary = nil; helpersOpen = nil; mcpOpen = false; harnessOpen = false; radarPlans = false
+            collapsed?()
+        }
     }
+    /// The notch just closed: news that waited for it (the model peek) may show.
+    @ObservationIgnored var collapsed: (() -> Void)?
     /// A turn that just finished, shown as its summary when the notch opens
     /// during its "done" peek.
     var summary: FinishedTurn?
@@ -533,17 +539,38 @@ enum Peek: Equatable {
     case mode(agent: String)
     /// A key landed in a prompt, a command or a written file: the agent's mark, "key in a prompt".
     case key(KeyAlert)
+    /// A session changed model mid-session: the agent's mark, "opus → sonnet".
+    case model(ModelSwitchPeek)
 
     var isRelease: Bool { if case .release = self { return true } else { return false } }
     var isKey: Bool { if case .key = self { return true } else { return false } }
+    /// The session whose model peek this is, so a peek that replaces it can offer it again.
+    var modelSession: String? { if case .model(let change) = self { return change.session } else { return nil } }
 
     /// For `ModePeekGate`: news that comes again on its own may give way to the mode peek.
     var modeGateShowing: ModePeekGate.Showing {
         switch self {
-        case .done, .answered, .plugin, .mode: return .routine
+        case .done, .answered, .plugin, .mode, .model: return .routine
         case .clash, .stuck, .status, .release, .handoff, .helperFailed, .away, .key: return .oneTime
         }
     }
+
+    /// For `ModelPeekGate`: only news that comes again on its own gives way to the model peek.
+    var modelGateShowing: ModelPeekGate.Showing {
+        switch self {
+        case .answered, .plugin: return .passing
+        case .done, .mode, .model, .clash, .stuck, .status, .release, .handoff, .helperFailed, .away, .key: return .held
+        }
+    }
+}
+
+/// What the model change peek shows: whose session, and from which model to which.
+struct ModelSwitchPeek: Equatable {
+    let session: String
+    let agent: String
+    let project: String?
+    let from: String?
+    let to: String
 }
 
 enum MusicCommand { case playPause, next, previous }

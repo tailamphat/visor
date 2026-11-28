@@ -50,6 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var keyCovered: Int?
     /// The session whose "asks nothing" peek shows, so a key peek replacing it can offer it again.
     private var modePeekSession: String?
+    /// When the showing model peek appeared: one replaced within `ModelPeekGate.seenAfter` comes back.
+    private var modelPeekShownAt = Date.distantPast
     #if DEBUG
     /// `_away` "backdate": how much later the next debug unlock counts, so a short test reads as a long absence.
     private var debugAwayShift: TimeInterval = 0
@@ -213,6 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.refreshVolume = { [weak self] in self?.music.refreshVolume() }
         model.decide = { [weak self] request, decision in self?.decide(request, decision) }
         model.focusAgent = { [weak self] session in self?.focus(session) }
+        model.collapsed = { [weak self] in self?.noteModelPeeks() }
         model.viewDiff = { [weak self] turn in self?.openDiff(turn) }
         status.onNew = { [weak self] agent, incident in self?.show(.status(agent: agent, incident), for: 6) }
         status.start()
@@ -553,6 +556,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     if let xray { self.gotXRay(xray, session: session, path: path) }
                     self.agents.setHelperStats(helperStats, session: session)
                     self.publishAgents()
+                    self.noteModelPeek(session: session)
                     if let again = self.contextDirty.removeValue(forKey: session) { self.readContext(session: session, path: again) }
                 }
             }
@@ -705,6 +709,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             model.artworkTint = image.flatMap(MusicService.tint(of:))
             model.artworkBackdrop = image.flatMap(MusicService.backdrop(of:))
             if let allowed = p["mediaKeysAllowed"] as? Bool { model.mediaKeysAllowed = allowed }
+            return
+        }
+        // {"event":"_model","raw":{"session":"<id>","model":"claude-sonnet-4-5"}} fakes a session's model
+        // (the first session without "session"), through the same path as a cost read.
+        if message.event == "_model" {
+            guard let id = message.payload["session"] as? String ?? agents.sessions.first?.id else { return }
+            agents.setModel(message.payload["model"] as? String, session: id)
+            publishAgents()
+            noteModelPeek(session: id)
             return
         }
         // {"event":"_limitback","raw":{}} shows the "limit is back" card with a sample Claude limit.
@@ -927,6 +940,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         publishAgents()
         for done in finished { awayWatch.noteFinished(done, at: Date()) }
         if let done = finished.last { show(.done(done), for: 5) }
+        // After the done peek: a model change from the same read waits for it to end.
+        noteModelPeeks()
     }
 
     /// A session first seen with permissions off: "asks nothing" for 6 s, once.
@@ -942,6 +957,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Replacing a finished turn's peek: its summary goes with it, as when its peek ends.
         if case .done? = model.peek { model.summary = nil }
         if show(.mode(agent: agent), for: 6) { modePeekSession = id }
+    }
+
+    /// A session that changed model mid-session: "opus → sonnet" for 6 s, once per change.
+    /// The least urgent peek (`ModelPeekGate`): while locked, open or behind any peek but
+    /// routine news it is not taken, and is tried again on the session's next cost read,
+    /// when the showing peek ends, at unlock and when the notch closes. Taken, it is saved
+    /// at once (`modelPeeked` is not visible, so no publish would save it).
+    private func noteModelPeek(session id: String) {
+        guard ModelPeekGate.shows(over: model.peek?.modelGateShowing ?? .nothing,
+                                  locked: awayWatch.isLocked, expanded: model.expanded),
+              let session = agents.sessions.first(where: { $0.id == id }), let to = session.model,
+              agents.takeModelPeek(id: id) else { return }
+        saveAgentsSoon()
+        show(.model(ModelSwitchPeek(session: id, agent: session.agent, project: session.project,
+                                    from: session.previousModel, to: to)), for: 6)
+    }
+
+    /// The first session whose model peek waits, if the notch can show it now.
+    private func noteModelPeeks() {
+        for session in agents.sessions where session.previousModel != nil {
+            noteModelPeek(session: session.id)
+            if model.peek?.modelSession != nil { return }
+        }
     }
 
     /// A question answered in the terminal shows "Answered" in the closed notch.
@@ -1072,6 +1110,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The screen locked: start noting what finishes.
     private func lockedScreen() {
         awayWatch.lock(at: Date())
+        // A model peek would run out unseen behind the lock screen: it shows again at unlock.
+        if let id = model.peek?.modelSession {
+            agents.rearmModelPeek(id: id)
+            model.peek = nil
+            saveAgentsSoon()
+        }
     }
 
     /// The screen unlocked: after 10+ minutes with something changed, the card
@@ -1082,6 +1126,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         defer {
             if let held = KeyNotice.heldAtUnlock(held: keysHeld, standing: model.keyAlerts) { show(.key(held), for: 6) }
             keysHeld = []
+            // A model change seen while locked: now, or after the recap or key peek.
+            noteModelPeeks()
         }
         let stuck = stuckWatch.active(at: Date())
         guard var digest = awayWatch.unlock(at: now, board: agents, stuck: stuck) else { return }
@@ -1168,6 +1214,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func show(_ peek: Peek, for seconds: TimeInterval) -> Bool {
         // A key peek is not cut short by other news, which keeps its own card (`KeyNotice.replaces`).
         guard KeyNotice.replaces(showingKey: model.peek?.isKey == true, incomingIsKey: peek.isKey) else { return false }
+        // Replacing a model peek before it could be read: it comes back when this one ends.
+        if let id = model.peek?.modelSession, peek.modelSession != id,
+           ModelPeekGate.rearms(shownFor: Date().timeIntervalSince(modelPeekShownAt)) {
+            agents.rearmModelPeek(id: id)
+            saveAgentsSoon()
+        }
+        if peek.modelSession != nil { modelPeekShownAt = Date() }
         model.peek = peek
         finishedWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -1175,6 +1228,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self?.model.peek = nil
                 // Not opened in time: the summary goes with the peek.
                 if self?.model.expanded == false { self?.model.summary = nil }
+                // A model peek that waited behind this one shows now.
+                self?.noteModelPeeks()
             }
         }
         finishedWork = work

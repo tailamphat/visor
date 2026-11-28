@@ -29,6 +29,60 @@ public enum ModelLabel {
         return cut(lower)
     }
 
+    /// The model peek's right side: "opus → sonnet", or "model changed" when the earlier label
+    /// is unknown. A pair longer than `peekTextMax` shows only the new model ("now gpt-5 codex"),
+    /// cut to `peekLabelMax`, so the side stays inside `NotchEars.maxWidth`; the hover has both whole.
+    public static func peekText(from: String?, to: String) -> String {
+        guard let from else { return "model changed" }
+        let pair = from + " → " + to
+        return pair.count <= peekTextMax ? pair : "now " + peekLabel(to)
+    }
+
+    /// About what 140 pt (`NotchEars.maxWidth` less its insets) holds at the peek's type size.
+    static let peekTextMax = 19
+    /// The most of one label the peek shows after "now ".
+    static let peekLabelMax = 13
+
+    private static func peekLabel(_ label: String) -> String {
+        label.count > peekLabelMax ? String(label.prefix(peekLabelMax)) + "…" : label
+    }
+
+    /// The model peek's hover line: "Claude Code in api switched model: opus → sonnet".
+    public static func hover(agent: String, project: String?, from: String?, to: String) -> String {
+        let place = project.map { $0.isEmpty ? "" : " in " + $0 } ?? ""
+        return agent + place + " switched model: " + (from.map { $0 + " → " + to } ?? "now " + to)
+    }
+
+    /// The most of a label the card pill shows before "…".
+    static let pillMax = 10
+
+    /// A card pill's text: the label, cut to `pillMax` with "…" so the pill is shortened
+    /// rather than dropped on a tight line; the hover has it whole.
+    public static func pill(_ label: String) -> String {
+        guard label.count > pillMax else { return label }
+        let cut = String(label.prefix(pillMax))
+        return cut.trimmingCharacters(in: .whitespaces) + "…"
+    }
+
+    /// The fewest characters a cut pill keeps before "…": shorter is unreadable.
+    static let pillMin = 6
+
+    /// The pill's readable forms, widest first: the label whole when short (opus, sonnet,
+    /// gpt-5), else cut to `pillMax`, then to `pillMin`, each with "…". Never narrower.
+    public static func pillVariants(_ label: String) -> [String] {
+        guard label.count > pillMin + 1 else { return [label] }
+        var out = [pill(label)]
+        let short = String(label.prefix(pillMin)).trimmingCharacters(in: .whitespaces) + "…"
+        if short != out[0] { out.append(short) }
+        return out
+    }
+
+    /// A card's hover line for its model: "Model: sonnet, was opus"; nil without a label.
+    public static func cardHelp(current: String?, previous: String?) -> String? {
+        guard let current else { return nil }
+        return "Model: " + current + (previous.map { ", was " + $0 } ?? "")
+    }
+
     /// The base name plus its first variant word ("codex", "mini"), skipping date parts.
     private static func openAI(_ base: String, rest: ArraySlice<Substring>) -> String {
         guard let variant = rest.first(where: { Int($0) == nil }) else { return base }

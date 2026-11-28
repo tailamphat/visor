@@ -459,26 +459,22 @@ struct AgentCard: View {
                     Spacer(minLength: 4)
                     time
                 }
-                // The mode pill sits on this line in every variant (warning or not), so the
-                // project name above stays whole; the text before it truncates, never the pill.
+                // The mode and model pills sit on this line in every variant (warning or not),
+                // so the project name above stays whole. `CardLine` orders the layouts: the card
+                // never grows, a warning keeps its key words, then the cost, the mode pill, and
+                // the model pill only at a readable width (else it is in the hover).
                 if let clashWith {
-                    HStack(spacing: 4) {
-                        Text("⇄ \(clashWith) too")
-                            .font(DS.font(.sm, .medium)).foregroundStyle(Theme.clash).lineLimit(1)
-                        modePill
-                        Spacer(minLength: 0)
-                    }
+                    cardLine(warnings: [Text("⇄ \(clashWith) too"), Text("⇄ same file")], tint: Theme.clash)
                 } else if let stuck {
-                    HStack(spacing: 4) {
-                        Text("↻ \(stuck.short)")
-                            .font(DS.font(.sm, .medium)).foregroundStyle(Theme.stuck).lineLimit(1)
-                        modePill
-                        Spacer(minLength: 0)
-                    }
-                    .frame(height: 13)
+                    cardLine(warnings: [Text("↻ \(stuck.short)")], tint: Theme.stuck)
+                        .frame(height: 13)
                 } else {
                     HStack(spacing: 4) {
-                        if session.mode?.label != nil {
+                        if session.model != nil {
+                            // All the room up to the cost, with no spacer beside it: a spacer would
+                            // take half of it, and its gap 4 pt more, shortening the line needlessly.
+                            cardLine(warnings: [], tint: Theme.textMuted)
+                        } else if session.mode?.label != nil {
                             // The host goes first, then the agent's name truncates;
                             // the pill and the cost never do.
                             ViewThatFits(in: .horizontal) {
@@ -489,7 +485,7 @@ struct AgentCard: View {
                         } else {
                             agentLine(withHost: true)
                         }
-                        Spacer(minLength: 0)
+                        if session.model == nil { Spacer(minLength: 0) }
                         // On this line, not beside the clock: there it squeezed the project name.
                         if let cost = session.cost?.label {
                             Text(cost).font(DS.font(.sm).monospacedDigit()).foregroundStyle(Theme.textSecondary)
@@ -519,6 +515,35 @@ struct AgentCard: View {
         if let mode = session.mode, mode.label != nil { ModeBadge(mode: mode).fixedSize() }
     }
 
+    /// Line 2 laid out by `CardLine`: `ViewThatFits` takes the first layout that fits, and
+    /// the last one only truncates, so the card never grows past its column. `warnings` are a
+    /// clash or Stuck text's forms, longest first; none for a normal line.
+    private func cardLine(warnings: [Text], tint: Color) -> some View {
+        let options = CardLine.options(warnings: warnings.count, mode: session.mode?.label != nil,
+                                       model: session.model)
+        return ViewThatFits(in: .horizontal) {
+            ForEach(options.indices, id: \.self) { i in
+                HStack(spacing: 4) {
+                    ForEach(options[i].indices, id: \.self) { j in
+                        lineItem(options[i][j], warnings: warnings, tint: tint)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func lineItem(_ item: CardLine.Item, warnings: [Text], tint: Color) -> some View {
+        switch item {
+        case .lead(let host): agentLine(withHost: host).fixedSize()
+        case .leadTruncating(let host): agentLine(withHost: host)
+        case .warning(let n): warnings[n].font(DS.font(.sm, .medium)).foregroundStyle(tint).lineLimit(1).fixedSize()
+        case .warningTruncating(let n): warnings[n].font(DS.font(.sm, .medium)).foregroundStyle(tint).lineLimit(1)
+        case .model(let text): Badge(text, .neutral).fixedSize()
+        case .mode: modePill
+        }
+    }
+
     /// "Claude Code · Ghostty", or just the agent.
     private func agentLine(withHost: Bool) -> some View {
         Text([session.agent, withHost ? session.host : nil].compactMap { $0 }.joined(separator: " · "))
@@ -538,6 +563,7 @@ struct AgentCard: View {
         var lines: [String] = []
         if let host = session.host { lines.append("Open \(host)") }
         if let mode = session.mode?.help { lines.append(mode) }
+        if let model = ModelLabel.cardHelp(current: session.model, previous: session.previousModel) { lines.append(model) }
         if let percent = session.contextPercent {
             lines.append("\(Int(percent))% context: \((session.contextTokens ?? 0).formatted()) of \((session.contextWindow ?? 0).formatted()) tokens"
                          + (SessionText.contextHigh(percent) ? ", compacts soon" : ""))

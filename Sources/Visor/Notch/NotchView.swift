@@ -302,6 +302,8 @@ struct CollapsedView: View {
             return (agent, "\(agent) runs with permissions off: it asks nothing")
         case .key(let alert):
             return (alert.agent, KeyNotice.hover(alert))
+        case .model(let change):
+            return (change.agent, ModelLabel.hover(agent: change.agent, project: change.project, from: change.from, to: change.to))
         case .release(let update):
             let changes = update.changes.isEmpty ? "" : ": " + update.changes.joined(separator: " · ")
             return (update.name, "\(update.name) \(update.latest) (you have \(update.installed))" + changes)
@@ -392,6 +394,10 @@ struct CollapsedView: View {
                 // Counts the badge reaching past the corner.
                 .padding(.trailing, 5)
                 .help(Self.describe(peek).help)
+        } else if let peek = model.peek, case .model(let change) = peek {
+            // The agent's mark alone: the text on the right says what changed.
+            AgentMark(agent: change.agent, size: 16)
+                .help(Self.describe(peek).help)
         } else if let peek = model.peek, case .key(let alert) = peek {
             // The agent's mark with a red "!" on its corner: a key is in the session.
             AgentMark(agent: alert.agent, size: 16)
@@ -473,6 +479,10 @@ struct CollapsedView: View {
                 .help(Self.describe(peek).help)
         } else if let peek = model.peek, case .mode = peek {
             Text("asks nothing")
+                .font(DS.font(.base, .medium)).foregroundStyle(Theme.textSecondary).lineLimit(1).fixedSize()
+                .help(Self.describe(peek).help)
+        } else if let peek = model.peek, case .model(let change) = peek {
+            Text(ModelLabel.peekText(from: change.from, to: change.to))
                 .font(DS.font(.base, .medium)).foregroundStyle(Theme.textSecondary).lineLimit(1).fixedSize()
                 .help(Self.describe(peek).help)
         } else if let peek = model.peek, case .key(let alert) = peek {
