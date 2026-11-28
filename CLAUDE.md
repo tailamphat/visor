@@ -54,6 +54,7 @@ Debug builds (`swift build --product Visor`, run `.build/debug/Visor`) listen on
 - `{"event":"_intro"}` replays the intro with the first-launch welcome (`"kind":"hello"` for the short hello); at launch the welcome plays once (`introShown` in defaults) and the short hello every launch after; `VISOR_INTRO=1` forces the welcome, `0` nothing
 - `{"event":"_music","raw":{"title":..,"playing":true}}` fakes a song
 - `{"event":"_musicCommand","raw":{"command":"playPause|next|previous"}}` presses a music button
+- `{"event":"_model","raw":{"session":"<id>","model":"claude-sonnet-4-5"}}` sets a session's model and runs the model-switch peek path (first session when `session` is left out; only Claude Code and Codex sessions take a model)
 
 Send with `printf '%s\n' '<json>' | nc -U "$HOME/Library/Application Support/Visor/hook-debug.sock"`. Fake agent sessions with real hook events (`PreToolUse`, `PermissionRequest`, ...) and the pid of any running process. Screenshot with `screencapture -x -R x,y,w,h file.png`. Run the debug build with `VISOR_NO_MUSIC=1` to skip scripting players. Quit Notchy first if it's running: it draws over the notch. Relaunch the release build afterwards.
 
