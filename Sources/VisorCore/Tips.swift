@@ -1,0 +1,211 @@
+import Foundation
+
+/// What a tip is about. Raw values are saved in tips.json, so never rename one.
+public enum TipKind: String, CaseIterable, Codable, Sendable {
+    case coldCache, heavyInstructions, unusedMCP
+    case skillUnused, skillOverlap, skillTooLong, skillNoDescription
+}
+
+/// The agents tips speak about in the first version.
+public enum TipAgent: String, CaseIterable, Codable, Sendable {
+    case claude, copilot
+}
+
+/// One piece of advice for one project: what was measured and the next step.
+/// Wording is made here from numbers and names only, never from prompt text.
+public struct Tip: Equatable, Sendable, Identifiable {
+    public let kind: TipKind
+    public let agent: TipAgent
+    /// The session's cwd.
+    public let project: String
+    /// The skill or MCP server the tip is about, if any.
+    public let subject: String?
+    /// The measured values the wording was made from.
+    public let numbers: [Int]
+    public let title: String
+    public let step: String
+
+    /// Stable per project, kind and subject: "kind|project|subject".
+    public var id: String { TipKey.id(kind: kind, project: project, subject: subject) }
+    /// What "once a day" counts by: "project|kind".
+    public var group: String { TipKey.group(project: project, kind: kind) }
+
+    /// Nil unless the project is a cwd and every name is a plain identifier the caller
+    /// discovered (`known`: the skill or MCP server lists), so a tip never carries text
+    /// the rules would refuse to save.
+    init?(_ kind: TipKind, _ agent: TipAgent, _ project: String, subject: String? = nil, names: [String] = [],
+          known: Set<String> = [], numbers: [Int], title: String, step: String) {
+        guard TipKey.isProject(project),
+              (names + (subject.map { [$0] } ?? [])).allSatisfy({ TipKey.isName($0) && known.contains($0) }) else { return nil }
+        (self.kind, self.agent, self.project, self.subject) = (kind, agent, project, subject)
+        (self.numbers, self.title, self.step) = (numbers, title, step)
+    }
+
+    private static func short(_ tokens: Int) -> String { HarnessSummary.short(tokens) }
+
+    /// T1: replies that started with a cold cache today.
+    public static func coldCache(agent: TipAgent, project: String, restarts: Int, rewrittenTokens: Int, windowMinutes: Int) -> Tip? {
+        Tip(.coldCache, agent, project, numbers: [restarts, rewrittenTokens, windowMinutes],
+            title: restarts == 1 ? "Cache went cold once today" : "Cache went cold \(restarts) times today",
+            step: "Each restart rewrote \(short(rewrittenTokens)) tokens. Replies more than \(windowMinutes) min apart start cold.")
+    }
+
+    /// T2: instruction files loaded into every session.
+    public static func heavyInstructions(agent: TipAgent, project: String, tokens: Int, files: Int) -> Tip? {
+        Tip(.heavyInstructions, agent, project, numbers: [tokens, files],
+            title: "Instructions load \(short(tokens)) tokens every session",
+            step: "Move rarely used parts of \(files == 1 ? "this file" : "these \(files) files") into skills or linked docs.")
+    }
+
+    /// T3: an MCP server listed but never called.
+    public static func unusedMCP(agent: TipAgent, project: String, server: String, tokens: Int, sessions: Int, known: Set<String>) -> Tip? {
+        Tip(.unusedMCP, agent, project, subject: server, known: known, numbers: [tokens, sessions],
+            title: "\(server): unused in \(sessions) sessions",
+            step: "Its tools add \(short(tokens)) tokens to each session. Turn it off for this project if you don't need it.")
+    }
+
+    public static func skillUnused(agent: TipAgent, project: String, skill: String, tokens: Int, known: Set<String>) -> Tip? {
+        Tip(.skillUnused, agent, project, subject: skill, known: known, numbers: [tokens],
+            title: "\(skill): no runs in 30 days",
+            step: "Its listing adds \(short(tokens)) tokens to each session. Remove it if you don't need it.")
+    }
+
+    public static func skillOverlap(agent: TipAgent, project: String, skill: String, other: String, known: Set<String>) -> Tip? {
+        Tip(.skillOverlap, agent, project, subject: skill, names: [other], known: known, numbers: [],
+            title: "\(skill) overlaps \(other)",
+            step: "Similar names or descriptions make the agent pick the wrong one. Merge them or make each description distinct.")
+    }
+
+    public static func skillTooLong(agent: TipAgent, project: String, skill: String, tokens: Int, limit: Int, known: Set<String>) -> Tip? {
+        Tip(.skillTooLong, agent, project, subject: skill, known: known, numbers: [tokens, limit],
+            title: "\(skill): description is \(short(tokens)) tokens",
+            step: "Descriptions over \(short(limit)) tokens cost every session. Keep it to one or two lines.")
+    }
+
+    public static func skillNoDescription(agent: TipAgent, project: String, skill: String, known: Set<String>) -> Tip? {
+        Tip(.skillNoDescription, agent, project, subject: skill, known: known, numbers: [],
+            title: "\(skill): no description",
+            step: "Without one the agent can't tell when to use it. Add a one-line description.")
+    }
+}
+
+/// The keys tips are saved by, and the checks that keep anything but names out of tips.json.
+enum TipKey {
+    static func id(kind: TipKind, project: String, subject: String?) -> String {
+        "\(kind.rawValue)|\(project)|\(subject ?? "")"
+    }
+
+    static func group(project: String, kind: TipKind) -> String { "\(project)|\(kind.rawValue)" }
+
+    /// A skill or server name: `[A-Za-z0-9:_./@-]{1,80}`, and not shaped like a key
+    /// (30+ characters mixing upper case, lower case and digits). Anything else (a
+    /// sentence, a newline, a token) is never stored or shown.
+    static func isName(_ name: String) -> Bool {
+        let utf8 = name.utf8
+        guard (1...80).contains(utf8.count) else { return false }
+        var upper = false, lower = false, digit = false
+        for c in utf8 {
+            switch c {
+            case 0x30...0x39: digit = true
+            case 0x41...0x5A: upper = true
+            case 0x61...0x7A: lower = true
+            case 0x3A, 0x5F, 0x2E, 0x2F, 0x40, 0x2D: break
+            default: return false
+            }
+        }
+        return !(utf8.count >= 30 && upper && lower && digit)
+    }
+
+    /// A cwd: absolute, at most 1024 bytes, no control characters.
+    static func isProject(_ path: String) -> Bool {
+        let utf8 = path.utf8
+        guard utf8.first == 0x2F, utf8.count <= 1024 else { return false }
+        return !utf8.contains { $0 < 0x20 || $0 == 0x7F }
+    }
+
+    /// "kind|project|subject" with every part valid.
+    static func isID(_ id: String) -> Bool {
+        guard let first = id.firstIndex(of: "|"), let last = id.lastIndex(of: "|"), first < last,
+              TipKind(rawValue: String(id[..<first])) != nil else { return false }
+        let subject = String(id[id.index(after: last)...])
+        return isProject(String(id[id.index(after: first)..<last])) && (subject.isEmpty || isName(subject))
+    }
+
+    /// "project|kind" with both parts valid.
+    static func isGroup(_ group: String) -> Bool {
+        guard let last = group.lastIndex(of: "|") else { return false }
+        return TipKind(rawValue: String(group[group.index(after: last)...])) != nil && isProject(String(group[..<last]))
+    }
+}
+
+/// A local calendar day as "yyyy-MM-dd", read from Calendar components (no formatter).
+public enum TipDay {
+    public static func key(_ date: Date, calendar: Calendar) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// "2026-11-28": four digits, dash, two, dash, two.
+    static func isKey(_ key: String) -> Bool {
+        let b = Array(key.utf8)
+        guard b.count == 10, b[4] == 0x2D, b[7] == 0x2D else { return false }
+        return b.enumerated().allSatisfy { $0.offset == 4 || $0.offset == 7 || ($0.element >= 0x30 && $0.element <= 0x39) }
+    }
+}
+
+/// When tips show and count. Pure: the clock and calendar are passed in.
+///
+/// A tip stays listed while its signal lasts (the caller passes only current tips,
+/// so one whose signal is gone disappears). The "N tips" count takes each project
+/// and kind at most once a day: once the list has shown it (`markSeen`), it isn't
+/// counted again until the next local day. Got it hides one tip for 7 days; x turns
+/// its kind off in every project for good.
+public enum TipRules {
+    public static let gotItHides: TimeInterval = 7 * 86_400
+    /// A Got it dated later than this past now came from a clock that ran ahead (or
+    /// isn't ours): it hides nothing and is dropped.
+    static let clockSlack: TimeInterval = 86_400
+
+    static func hides(_ at: Date, now: Date) -> Bool {
+        at <= now.addingTimeInterval(clockSlack) && now < at.addingTimeInterval(gotItHides)
+    }
+
+    public static func visible(_ tips: [Tip], state: TipsState, now: Date) -> [Tip] {
+        tips.filter { tip in
+            guard !state.off.contains(tip.kind) else { return false }
+            if let at = state.dismissed[tip.id], hides(at, now: now) { return false }
+            return true
+        }
+    }
+
+    /// Distinct projects and kinds among the visible tips not yet seen today.
+    public static func count(_ tips: [Tip], state: TipsState, now: Date, calendar: Calendar) -> Int {
+        let today = TipDay.key(now, calendar: calendar)
+        return Set(visible(tips, state: state, now: now).map(\.group).filter { state.seen[$0] != today }).count
+    }
+
+    /// The list showed these tips: they don't count again today.
+    public static func markSeen(_ tips: [Tip], in state: inout TipsState, now: Date, calendar: Calendar) {
+        let today = TipDay.key(now, calendar: calendar)
+        for tip in visible(tips, state: state, now: now) where TipKey.isGroup(tip.group) {
+            state.seen[tip.group] = today
+        }
+    }
+
+    public static func gotIt(_ tip: Tip, in state: inout TipsState, now: Date) {
+        guard TipKey.isID(tip.id) else { return }
+        state.dismissed[tip.id] = now
+    }
+
+    public static func turnOff(_ kind: TipKind, in state: inout TipsState) {
+        state.off.insert(kind)
+    }
+
+    /// Drops Got its that have run out (or are dated in the future) and seen marks from
+    /// earlier days. A mark dated after today (after flying west) stays until it's past.
+    public static func prune(_ state: inout TipsState, now: Date, calendar: Calendar) {
+        let today = TipDay.key(now, calendar: calendar)
+        state.dismissed = state.dismissed.filter { hides($0.value, now: now) }
+        state.seen = state.seen.filter { $0.value >= today }
+    }
+}
