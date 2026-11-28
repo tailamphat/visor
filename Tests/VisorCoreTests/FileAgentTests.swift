@@ -33,6 +33,40 @@ struct CodexSessionTests {
         #expect(session.lastActivity == date("2026-11-22T10:00:05.000Z"))
     }
 
+    @Test func readsModel() throws {
+        var reader = CodexRollout()
+        reader.read(rollout(meta, line("turn_context", ["cwd": "/Users/me/api", "model": "gpt-5-codex"]), prompt))
+        #expect(try #require(reader.session).model == "gpt-5-codex")
+        reader.read(rollout(line("turn_context", ["model": "gpt-5"], at: "2026-11-22T10:01:00.000Z")))
+        #expect(try #require(reader.session).model == "gpt-5")
+        var none = CodexRollout()
+        none.read(rollout(meta, prompt))
+        #expect(try #require(none.session).model == nil)
+    }
+
+    @Test func boardBaselineThenSwitch() throws {
+        var reader = CodexRollout()
+        var board = AgentBoard()
+        reader.read(rollout(meta, line("turn_context", ["model": "gpt-5-codex"]), prompt))
+        _ = board.sync(agent: "Codex CLI", scanned: [try #require(reader.session)])
+        #expect(board.sessions.first?.model == "gpt-5 codex")
+        #expect(board.sessions.first?.previousModel == nil)
+        #expect(board.takeModelPeek(id: "c0ffee") == false)
+        reader.read(rollout(line("turn_context", ["model": "o4-mini"], at: "2026-11-22T10:02:00.000Z")))
+        _ = board.sync(agent: "Codex CLI", scanned: [try #require(reader.session)])
+        #expect(board.sessions.first?.model == "o4 mini")
+        #expect(board.sessions.first?.previousModel == "gpt-5 codex")
+        #expect(board.takeModelPeek(id: "c0ffee") == true)
+        #expect(board.takeModelPeek(id: "c0ffee") == false)
+    }
+
+    @Test func labelsCodexNames() {
+        #expect(ModelLabel.short("gpt-5-codex") == "gpt-5 codex")
+        #expect(ModelLabel.short("o3") == "o3")
+        #expect(ModelLabel.short("o4-mini") == "o4 mini")
+        #expect(ModelLabel.short("codex-mini-latest") == "codex-mini-latest")
+    }
+
     @Test func describesShellAndPatchCalls() {
         #expect(CodexRollout.describe(name: "exec_command", arguments: ["cmd": "npm test"]) == "Bash: npm test")
         #expect(CodexRollout.describe(name: "local_shell", arguments: ["command": ["ls", "-la"]]) == "Bash: ls -la")

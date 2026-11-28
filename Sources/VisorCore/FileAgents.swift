@@ -17,6 +17,8 @@ public struct ScannedSession: Equatable, Sendable {
     public var askedForReply = false
     /// The agent's process when one runs in `cwd` (set by `FileAgents.visible`).
     public var pid: Int32 = 0
+    /// The model the agent's file names (Codex's `turn_context.model`); nil when it has none.
+    public var model: String?
 
     public init(id: String, agent: String, cwd: String, state: AgentState, task: String? = nil,
                 turnStart: Date? = nil, lastActivity: Date, askedForReply: Bool = false) {
@@ -116,6 +118,7 @@ public struct CodexRollout: Sendable {
     private var turnStart: Date?
     private var lastActivity: Date?
     private var askedForReply = false
+    private var model: String?
 
     /// `id`: used until the rollout's `session_meta` names the session (the file name).
     public init(id: String? = nil) {
@@ -124,8 +127,10 @@ public struct CodexRollout: Sendable {
 
     public var session: ScannedSession? {
         guard let id, let lastActivity else { return nil }
-        return ScannedSession(id: id, agent: "Codex CLI", cwd: cwd, state: state, task: task, turnStart: turnStart,
-                              lastActivity: lastActivity, askedForReply: askedForReply)
+        var session = ScannedSession(id: id, agent: "Codex CLI", cwd: cwd, state: state, task: task, turnStart: turnStart,
+                                     lastActivity: lastActivity, askedForReply: askedForReply)
+        session.model = model
+        return session
     }
 
     /// Reads the complete lines of `data`, which starts at `offset`; a half-written last line waits.
@@ -145,6 +150,7 @@ public struct CodexRollout: Sendable {
             if let value = payload["cwd"] as? String, !value.isEmpty { cwd = value }
         case "turn_context":
             if let value = payload["cwd"] as? String, !value.isEmpty { cwd = value }
+            if let value = payload["model"] as? String, !value.isEmpty { model = value }
         case "event_msg":
             switch payload["type"] as? String {
             case "user_message":

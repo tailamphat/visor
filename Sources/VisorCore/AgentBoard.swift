@@ -472,6 +472,7 @@ public struct AgentBoard: Equatable, Sendable {
             session.task = read.task
             session.turnStart = read.turnStart
             session.askedForReply = read.askedForReply
+            session.noteModel(read.model)
             session.lastEvent = read.lastActivity
             if let before, before.state != read.state {
                 if before.state.isWorking, read.state == .done {
