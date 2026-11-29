@@ -174,7 +174,10 @@ public enum ApprovalRelease: Equatable, Sendable {
 public enum ApprovalLog {
     public static func line(_ request: ApprovalRequest, _ outcome: String, at date: Date) -> String {
         // Agents choose these names: no control characters (newlines, ANSI escapes), at most 64 characters.
-        let fields = [request.provider, request.project.isEmpty ? "-" : request.project, request.tool].map { field in
+        // A key-shaped MCP server or tool name logs as its label, a key-shaped folder as "-"
+        // (the log only: `request.tool` still drives the decision and the reply).
+        let project = request.project.isEmpty || !TipKey.isProject("/" + request.project) ? "-" : request.project
+        let fields = [request.provider, project, MCPName.shownTool(request.tool)].map { field in
             String(String.UnicodeScalarView(field.unicodeScalars.map { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) ? " " : $0 }).prefix(64))
         }
         return "\(ISODate.string(date)) \(fields.joined(separator: " ")): \(outcome)\n"

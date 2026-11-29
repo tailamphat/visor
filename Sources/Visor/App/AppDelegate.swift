@@ -744,6 +744,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             noteModelPeek(session: id)
             return
         }
+        // {"event":"_xray","raw":{"mcpKey":"github|openai|opaque"}} gives the first session an X-ray listing figma,
+        // context7 and one server whose key-shaped name is assembled here from parts, so it is never in a file
+        // or log; it goes through XRayScanner's screening. Logs the X-ray's MCP names (labels only) to xray-debug.log.
+        if message.event == "_xray" {
+            guard let id = agents.sessions.first?.id else { return }
+            let filler = String(repeating: "x", count: 1200)
+            let shaped: String = switch message.payload["mcpKey"] as? String {
+            case "openai": ["sk", "-", "proj-", String(repeating: "Xy7", count: 14)].joined()
+            case "opaque": String(repeating: "a1f0", count: 8)
+            default: ["gh", "p_", String(repeating: "Ab1", count: 12)].joined()
+            }
+            let names = ["mcp__figma__get_code", "mcp__figma__get_image", "mcp__context7__resolve",
+                         "mcp__\(shaped)__list", "mcp__\(shaped)__get", "mcp__\(shaped)__search"]
+            let attachment: [String: Any] = ["type": "attachment", "attachment": [
+                "type": "deferred_tools_delta", "addedNames": names, "addedLines": names.map { $0 + filler }, "removedNames": []]]
+            let reply = #"{"type":"assistant","message":{"model":"claude-opus-4-5","usage":{"input_tokens":2,"cache_creation_input_tokens":30000,"cache_read_input_tokens":12000}}}"#
+            var scanner = XRayScanner()
+            if let line = try? JSONSerialization.data(withJSONObject: attachment) { scanner.ingest(line + Data("\n\(reply)\n".utf8)) }
+            guard let xray = scanner.result else { return }
+            agents.setXRay(xray, session: id)
+            tips.gotXRay(xray, session: id)
+            publishAgents()
+            let lines = xray.mcp.map { "MCP: \($0.name) tools \($0.tools)" }
+            let leaked = xray.mcp.contains { $0.name.contains(shaped) }
+            let log = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Visor/xray-debug.log")
+            try? FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Data("\(Date().timeIntervalSince1970) \(lines.joined(separator: " | ")) raw name present: \(leaked)\n".utf8).write(to: log)
+            return
+        }
         // {"event":"_limitback","raw":{}} shows the "limit is back" card with a sample Claude limit.
         if message.event == "_limitback" {
             showLimitBack(LimitReturn(agent: "Claude Code", title: "Session (5h)", percentLeft: 100,

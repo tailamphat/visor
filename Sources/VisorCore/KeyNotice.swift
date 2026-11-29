@@ -152,6 +152,9 @@ extension ApprovalRequest {
     /// holds a key and the label carries a key's start, the kind instead.
     public var shownAlwaysAllowLabel: String? {
         guard let label = alwaysAllowLabel else { return nil }
+        // A tool whose MCP server or tool name looks like a key: the rule is for that tool,
+        // so the label names it as shown (display only; the rule itself is unchanged).
+        if label != "edits", MCPName.shownTool(tool) != tool { return MCPName.shownTool(tool) }
         guard KeyShapes.mayHoldKey(label) else { return label }
         var source = preview
         for case let suggestion as [String: Any] in suggestions {
@@ -161,6 +164,13 @@ extension ApprovalRequest {
         }
         guard let kind = KeyShapes.kinds(in: source).first else { return label }
         return "[" + kind.label + "]"
+    }
+
+    /// "use <tool>" as shown: an MCP server or tool name shaped like a key reads as its
+    /// label (`MCPName.shownTool`). Display only: `tool`, which decisions read, is unchanged.
+    public var shownAction: String {
+        let shown = MCPName.shownTool(tool)
+        return shown == tool ? action : "use \(shown)"
     }
 }
 

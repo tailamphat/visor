@@ -609,8 +609,10 @@ public struct AgentBoard: Equatable, Sendable {
     }
 
     /// A short, human description of a tool call, e.g. "Bash: npm test".
-    public static func describe(tool: String?, input: [String: Any]) -> String {
-        guard let tool else { return "Working" }
+    public static func describe(tool raw: String?, input: [String: Any]) -> String {
+        guard let raw else { return "Working" }
+        // Display only: a key-shaped MCP server or tool name reads as its label (`MCPName`).
+        let tool = MCPName.shownTool(raw)
         func first(_ keys: String...) -> String? {
             for key in keys { if let v = input[key] as? String, !v.isEmpty { return v } }
             return nil

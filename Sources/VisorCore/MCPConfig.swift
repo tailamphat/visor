@@ -78,9 +78,7 @@ public enum MCPConfig {
     /// project files in `projects` (absolute folder paths, such as agent cwds).
     public static func read(home: URL, projects: [String]) -> [MCPServerRef] {
         var refs: [MCPServerRef] = []
-        func add(_ agent: String, _ scope: MCPServerRef.Scope, _ names: [String]) {
-            refs += names.map { MCPServerRef(agent: agent, scope: scope, name: $0) }
-        }
+        func add(_ agent: String, _ scope: MCPServerRef.Scope, _ names: [String]) { refs += Self.refs(agent, scope, names) }
         let folders = projectFolders(projects, home: home.path)
 
         // Claude Code: ~/.claude.json (global and per project) plus each project's .mcp.json.
@@ -112,6 +110,12 @@ public enum MCPConfig {
 
         var seen = Set<MCPServerRef>()
         return refs.filter { seen.insert($0).inserted }
+    }
+
+    /// Refs for `names`, each screened (`MCPName.screen`): every name `read` returns passes
+    /// here, after `disabledMcpjsonServers` was matched on the raw names.
+    static func refs(_ agent: String, _ scope: MCPServerRef.Scope, _ names: [String]) -> [MCPServerRef] {
+        names.map { MCPServerRef(agent: agent, scope: scope, name: MCPName.screen($0)) }
     }
 
     /// The server names under `key` in a JSON (or, with `json5`, JSONC) object.

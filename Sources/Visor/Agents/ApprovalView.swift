@@ -60,7 +60,7 @@ struct ApprovalView: View {
             }
             // What it wants, and the task it's working on.
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Text("wants to \(request.action)")
+                Text("wants to \(shown.action)")
                     .font(DS.font(.xl, .semibold)).foregroundStyle(Theme.textPrimary)
                 if let task = session?.task {
                     Text("· \(task)").font(DS.font(.base)).foregroundStyle(Theme.textMuted).lineLimit(1)

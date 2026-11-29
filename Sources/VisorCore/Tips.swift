@@ -75,7 +75,9 @@ public struct Tip: Equatable, Sendable, Identifiable {
 
     /// T3: an MCP server listed but never called.
     public static func unusedMCP(agent: TipAgent, project: String, server: String, tokens: Int, sessions: Int, known: Set<String>) -> Tip? {
-        Tip(.unusedMCP, agent, project, name: server, rest: ": unused in \(sessions) sessions", known: known,
+        // A hidden server (its name looked like a key) is never a tip's subject.
+        guard !MCPName.isLabel(server) else { return nil }
+        return Tip(.unusedMCP, agent, project, name: server, rest: ": unused in \(sessions) sessions", known: known,
             numbers: [tokens, sessions],
             step: "Its tools add \(short(tokens)) tokens to each session. Turn it off for this project if you don't need it.")
     }
@@ -161,22 +163,14 @@ enum TipKey {
     static func isName(_ name: String) -> Bool {
         let utf8 = name.utf8
         guard (1...80).contains(utf8.count) else { return false }
-        var upper = false, lower = false, digit = false
         for c in utf8 {
             switch c {
-            case 0x30...0x39: digit = true
-            case 0x41...0x5A: upper = true
-            case 0x61...0x7A: lower = true
-            case 0x3A, 0x5F, 0x2E, 0x2F, 0x40, 0x2D: break
+            case 0x30...0x39, 0x41...0x5A, 0x61...0x7A, 0x3A, 0x5F, 0x2E, 0x2F, 0x40, 0x2D: break
             default: return false
             }
         }
-        // Mixed case with digits from 20 characters reads as a token, however it is split.
-        guard !(utf8.count >= 20 && upper && lower && digit), !hasOpaqueRun(utf8), !hasUpperRun(utf8) else { return false }
-        // KeyShapes wants a boundary before a key, which "_" or a letter isn't: check the
-        // name with its separators as spaces too.
-        let spaced = String(decoding: utf8.map { [0x3A, 0x5F, 0x2E, 0x2F, 0x40, 0x2D].contains($0) ? 0x20 : $0 }, as: UTF8.self)
-        return KeyShapes.kinds(in: name).isEmpty && KeyShapes.kinds(in: spaced).isEmpty
+        // One shape rule for tips and the MCP list (`MCPName`).
+        return !MCPName.isKeyShaped(name)
     }
 
     /// 16+ upper-case letters and digits in a row, with a letter: an access key id body,
@@ -221,12 +215,8 @@ enum TipKey {
     static func isProject(_ path: String) -> Bool {
         let utf8 = path.utf8
         guard utf8.first == 0x2F, utf8.count <= 1024, !utf8.contains(where: { $0 < 0x20 || $0 == 0x7F }) else { return false }
-        return path.split(separator: "/").allSatisfy { part in
-            let name = String(part)
-            let spaced = String(decoding: name.utf8.map { [0x3A, 0x5F, 0x2E, 0x40, 0x2D].contains($0) ? 0x20 : $0 }, as: UTF8.self)
-            return !hasOpaqueRun(name.utf8) && !hasUpperRun(name.utf8)
-                && KeyShapes.kinds(in: name).isEmpty && KeyShapes.kinds(in: spaced).isEmpty
-        }
+        // The shared shape rule, without the mixed-case one (folder names stay looser).
+        return path.split(separator: "/").allSatisfy { !MCPName.hasKeyShape(String($0)) }
     }
 
     /// "kind|project|subject" with every part valid.

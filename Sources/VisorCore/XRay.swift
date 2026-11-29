@@ -13,6 +13,18 @@ public struct XRayServer: Equatable, Codable, Sendable {
     public var tokens: Int
     /// Tools the transcript lists for it (deferred names count, too).
     public var tools: Int
+
+    public init(name: String, tokens: Int, tools: Int) {
+        (self.name, self.tokens, self.tools) = (name, tokens, tools)
+    }
+
+    /// An X-ray saved before names were screened is screened as it loads (`MCPName`).
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = MCPName.label(MCPName.screen(try container.decode(String.self, forKey: .name)))
+        tokens = try container.decode(Int.self, forKey: .tokens)
+        tools = try container.decode(Int.self, forKey: .tools)
+    }
 }
 
 /// One skill the harness listed before the first prompt: its name (a plain identifier,
@@ -290,7 +302,8 @@ public struct XRayScanner: Sendable {
             server.tokens += size
             servers[key] = server
         }
-        var mcp = servers.values.map { XRayServer(name: $0.name, tokens: HarnessXRay.estimate(bytes: $0.tokens), tools: $0.tools) }
+        // Grouped by raw name above (memory only); a key-shaped name leaves only as its label.
+        var mcp = servers.values.map { XRayServer(name: MCPName.label(MCPName.screen($0.name)), tokens: HarnessXRay.estimate(bytes: $0.tokens), tools: $0.tools) }
         var files = files
         var skills = HarnessXRay.estimate(bytes: skills)
         var prompt = HarnessXRay.estimate(bytes: prompt)

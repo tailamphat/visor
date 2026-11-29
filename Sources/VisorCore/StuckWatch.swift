@@ -249,7 +249,8 @@ public struct StuckWatch: Sendable {
 
     /// What the card names: the command's first line (at most 60 characters), or the tool and file name.
     /// A key reads as its kind, before the cut (display only: `key` tells calls apart).
-    static func label(tool: String, input: [String: Any]) -> String {
+    static func label(tool raw: String, input: [String: Any]) -> String {
+        let tool = MCPName.shownTool(raw)
         if let command = input["command"] as? String {
             let first = KeyShapes.redacted(command).split(whereSeparator: \.isNewline).first.map(String.init) ?? command
             let trimmed = first.trimmingCharacters(in: .whitespaces)

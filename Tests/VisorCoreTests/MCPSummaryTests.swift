@@ -201,10 +201,11 @@ struct MCPGateFixTests {
     }
 
     @Test func longProjectNamesAreShortened() throws {
-        let long = String(repeating: "a", count: 30) + "-middle-" + String(repeating: "z", count: 30)
+        // Not hex: a 24+ hex run reads as a hash, and such a folder is left out (MCP name screening).
+        let long = String(repeating: "w", count: 30) + "-middle-" + String(repeating: "z", count: 30)
         let s = try #require(summary([ref("figma")], [call("mcp__figma__x", failed: true, cwd: "/Users/me/" + long)]))
         let text = try #require(s.rows.first?.stateText)
-        #expect(text.hasPrefix("failed 1x in aaaa"))
+        #expect(text.hasPrefix("failed 1x in wwww"))
         #expect(text.hasSuffix("zzzz"))
         #expect(text.contains("…"))
         #expect(text.count <= "failed 1x in ".count + MCPSummary.maxProjectLength)

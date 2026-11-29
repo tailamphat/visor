@@ -44,11 +44,14 @@ struct MCPList: View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader("MCP servers · \(summary.count)")
                 .frame(height: MCPSummary.headerHeight)
-            ForEach(summary.rows, id: \.server) { row in
+            ForEach(summary.rows, id: \.id) { row in
+                let hidden = MCPName.isHidden(row.id)
                 HStack(spacing: 9) {
                     dot(row.state)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(row.server).font(DS.font(.base, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                        // A name shaped like a key shows as "hidden GitHub token", quieter than a real name.
+                        Text(row.server).font(DS.font(.base, .semibold))
+                            .foregroundStyle(hidden ? Theme.textSecondary : Theme.textPrimary).lineLimit(1)
                         Text(row.tools.isEmpty ? "not called yet" : row.tools.joined(separator: " · "))
                             .font(DS.font(.sm)).foregroundStyle(Theme.textMuted).lineLimit(1).truncationMode(.tail)
                     }
@@ -59,7 +62,8 @@ struct MCPList: View {
                     Text(row.stateText).font(DS.font(.sm)).foregroundStyle(color(row.state)).lineLimit(1).fixedSize()
                 }
                 .frame(height: MCPSummary.rowHeight)
-                .help("\(row.server): \(row.stateText). Used by \(row.agents.joined(separator: ", ")).")
+                .help("\(row.server): \(row.stateText). Used by \(row.agents.joined(separator: ", "))."
+                      + (hidden ? " Its name looks like a key, so Visor never shows it." : ""))
             }
             if summary.more > 0 {
                 Text("+\(summary.more) more").font(DS.font(.sm)).foregroundStyle(Theme.textMuted)

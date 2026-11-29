@@ -4,6 +4,9 @@ import Foundation
 /// One server in the Agents tab's MCP list: what it shows, no dates or counts, so the
 /// notch redraws only when something visible changes.
 public struct MCPRow: Equatable, Sendable {
+    /// The server's name, or its hidden id when the name looks like a key (`MCPName`).
+    public let id: String
+    /// What to show: the name, or "hidden GitHub token".
     public let server: String
     /// Agents whose configs name it, plus agents seen calling it.
     public let agents: [String]
@@ -55,16 +58,18 @@ public struct MCPSummary: Equatable, Sendable {
             case .failing(let total):
                 let place = worst[MCPTool.sanitised(server.server)]
                 failed = place?.count ?? total
-                text = "failed \(failed)x" + (place.map { " in \(short($0.project))" } ?? "")
+                // A folder name shaped like a key is left out.
+                let project = place.map(\.project).flatMap { TipKey.isProject("/" + $0) ? $0 : nil }
+                text = "failed \(failed)x" + (project.map { " in \(short($0))" } ?? "")
                 rank = 0
             case .working: (rank, text, failed) = (1, "working", 0)
             case .configured: (rank, text, failed) = (2, "configured", 0)
             }
             let agents = Array(Set(server.agents + server.seenBy)).sorted()
-            all.append((MCPRow(server: server.server, agents: agents, state: server.state, stateText: text,
+            all.append((MCPRow(id: server.server, server: MCPName.label(server.server), agents: agents, state: server.state, stateText: text,
                                tools: server.topTools.map(\.tool)), rank, failed))
         }
-        all.sort { ($0.rank, $0.row.server) < ($1.rank, $1.row.server) }
+        all.sort { ($0.rank, $0.row.server, $0.row.id) < ($1.rank, $1.row.server, $1.row.id) }
 
         let working = all.filter { $0.rank == 1 }.count
         let configured = all.filter { $0.rank == 2 }.count

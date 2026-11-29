@@ -20,12 +20,30 @@ public struct MCPTool: Equatable, Sendable {
             for server in longestFirst(doubled) where rest.hasPrefix(server + "__") && rest.count > server.count + 2 {
                 return make(server, String(rest.dropFirst(server.count + 2)))
             }
+            // Configured names that looked like keys are hidden ids: screen each prefix to compare.
+            if let split = hiddenSplit(String(rest), separator: "__", configured: configured) { return split }
             guard let split = rest.range(of: "__") else { return nil }
             return make(String(rest[..<split.lowerBound]), String(rest[split.upperBound...]))
         }
         guard provider == "copilot" else { return nil }
         for server in longestFirst(configured) where name.hasPrefix(server + "-") {
             return make(server, String(name.dropFirst(server.count + 1)))
+        }
+        return hiddenSplit(name, separator: "-", configured: configured)
+    }
+
+    /// The longest `<prefix><separator><tool>` split whose screened prefix is a hidden id in
+    /// `configured` (`MCPName.screen`), so a key-shaped configured server still joins its calls.
+    /// Runs only when a configured name is hidden.
+    private static func hiddenSplit(_ name: String, separator: String, configured: Set<String>) -> MCPTool? {
+        guard configured.contains(where: MCPName.isHidden) else { return nil }
+        var end = name.endIndex
+        while let range = name.range(of: separator, options: .backwards, range: name.startIndex..<end) {
+            end = range.lowerBound
+            let server = String(name[..<range.lowerBound]), tool = String(name[range.upperBound...])
+            guard !server.isEmpty, !tool.isEmpty else { continue }
+            let id = MCPName.screen(server)
+            if MCPName.isHidden(id), configured.contains(id) { return make(server, tool) }
         }
         return nil
     }
@@ -133,7 +151,9 @@ public struct MCPStats: Equatable, Sendable {
     public mutating func record(_ message: HookMessage, configured: Set<String> = [], at now: Date) -> Bool {
         let failed = message.event == "PostToolUseFailure"
         guard failed || message.event == "PostToolUse", let name = message.toolName,
-              let call = MCPTool.parse(name, provider: message.provider, configured: configured) else { return false }
+              let parsed = MCPTool.parse(name, provider: message.provider, configured: configured) else { return false }
+        // Screened before anything is stored: a key-shaped name never reaches a key, row or hover.
+        let call = MCPTool(server: MCPName.screen(parsed.server), tool: MCPName.screenTool(parsed.tool))
         let project = Self.project(message.cwd)
 
         if servers[call.server] == nil, servers.count >= Self.maxServers,

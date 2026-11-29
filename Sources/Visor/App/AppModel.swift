@@ -590,8 +590,11 @@ enum MusicCommand { case playPause, next, previous }
 struct ApprovalText {
     let preview: String
     let always: String?
+    /// "use <tool>" with a key-shaped MCP name as its label.
+    let action: String
     init(_ request: ApprovalRequest) {
         preview = request.shownPreview
+        action = request.shownAction
         always = request.shownAlwaysAllowLabel
     }
 }
