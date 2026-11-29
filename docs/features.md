@@ -11,9 +11,45 @@ Every feature below uses the same labels, in the same order. A label is left out
 - **Good to know**: limits and edge cases.
 - **How it works**: where the data comes from (each links to its section in [how-it-works.md](how-it-works.md)).
 
+## Featured
+
+What Visor is for, in three pillars, a trust line and six highlights. This block is the source: the README, the website and the first-launch welcome copy its wording word for word.
+
+### Pillars
+
+| Pillar | README | Website |
+|---|---|---|
+| Say yes from the notch | Allow, deny or always allow, with Return / A / Esc. | Approve a command without finding the terminal. |
+| Every agent at a glance | Claude Code, Copilot, Codex, Gemini, OpenCode, Antigravity. | Six agent CLIs: who's working, who needs you, what each just did. |
+| Know before you run out | Limits, pace and spend; time left in the closed notch. | Every plan's limits and your pace, with the time left in the closed notch. |
+
+### Trust
+
+- README: Stays on your Mac. No account, no AI inside, keys shown only by kind, ~0% CPU at rest.
+- Website: Stays on your Mac | No account | No AI inside | Keys shown only by kind | ~0% CPU at rest | Open source
+- Welcome: Stays on this Mac · no account · ~0% CPU
+
+### Highlights
+
+| Highlight | README | Website title | Website | Entry |
+|---|---|---|---|---|
+| While you were away | one card on unlock | While you were away | Unlock and one card says who waits, who got stuck and what finished. | [While you were away](#while-you-were-away) |
+| Stuck and clash | a peek before it costs you | Stuck and clash warnings | A peek when an agent repeats a failing call, or two edit one file. | [Stuck warning](#stuck-warning) |
+| Limit handoff | who has room, and a note | Limit handoff | When Claude is nearly out, see who has room and copy a handoff note. | [Limit handoff](#limit-handoff) |
+| Every token | six tools, one chart | Every token, counted | Six tools, one chart, by model and day. | [Tokens](#tokens) |
+| Key spotted | a peek, named only by kind | Key spotted | A peek when something shaped like a key shows up in a prompt, a command or a file, named only by its kind. | [Key spotted](#key-spotted) |
+| The Office | your sessions at work | The Office | Watch your sessions at work in a night studio, a hangar or a starship. | [Office](#office) |
+
+### Keep it fresh
+
+- Fixed slots: 3 pillars and 6 highlights, never more. A feature joins only by swapping one out, and the swap names which one leaves.
+- One source: this block. The README, the website and the welcome copy its wording; `FeaturedTests` checks it against `Featured.swift`, and the release preflight checks the other surfaces.
+- Every shipped feature gets an entry on this page in the same commit.
+
 ## Contents
 
-- [Agents](#agents): [Sessions](#sessions), [Subagents](#subagents), [Approvals](#approvals), [Questions](#questions), [Office](#office), [Turn summary](#turn-summary), [Clash warning](#clash-warning), [Stuck warning](#stuck-warning), [While you were away](#while-you-were-away), [Limit handoff](#limit-handoff), [Provider status](#provider-status), [MCP servers](#mcp-servers), [Tips](#tips)
+- [Featured](#featured)
+- [Agents](#agents): [Sessions](#sessions), [Mode pill](#mode-pill), [Model pill](#model-pill), [Cache clock](#cache-clock), [Subagents](#subagents), [Approvals](#approvals), [Questions](#questions), [Office](#office), [Turn summary](#turn-summary), [Clash warning](#clash-warning), [Stuck warning](#stuck-warning), [While you were away](#while-you-were-away), [Limit handoff](#limit-handoff), [Key spotted](#key-spotted), [Provider status](#provider-status), [MCP servers](#mcp-servers), [Harness X-ray](#harness-x-ray), [Tips](#tips)
 - [Usage](#usage): [Limits](#limits), [Pace](#pace), [Spend](#spend), [Tokens](#tokens), [Connected accounts](#connected-accounts), [Release radar](#release-radar)
 - [Everyday](#everyday): [Clipboard](#clipboard), [Music](#music), [Keep awake](#keep-awake), [Hello](#hello)
 - [Plugins](#plugins)
@@ -29,10 +65,37 @@ See every running agent session and what it is doing right now.
 <img src="assets/agents.png" width="496" alt="The Agents tab with three sessions">
 
 - **Works with:** Claude Code, Copilot CLI, Antigravity CLI. Codex CLI, OpenCode and Gemini CLI show too, read-only.
-- **What you see:** the Agents tab lists sessions grouped by agent, two to a row, with the current activity ("Bash: npm test", "Edit: Main.swift"), and which ones are waiting for you or have finished. Each Claude Code session has a ring around its icon showing how full its context window is; it turns amber with the percent from 80%, when the session is about to compact. Each Claude Code card also shows its cost so far at API prices (tokens for a model without a price). A small pill shows the session's model (opus, sonnet, haiku) beside the mode pill when it fits (as plain text in place of the agent's name when the pill does not); a clash or Stuck warning and the cost come first, then the mode pill, and the card's hover always names the model; if a session switches model mid-session, for example from Opus to Sonnet, the closed notch says so once ("opus → sonnet") and the card's hover keeps the earlier one.
+- **What you see:** the Agents tab lists sessions grouped by agent, two to a row, with the current activity ("Bash: npm test", "Edit: Main.swift"), and which ones are waiting for you or have finished. Each Claude Code session has a ring around its icon showing how full its context window is; it turns amber with the percent from 80%, when the session is about to compact. Each Claude Code card also shows its cost so far at API prices (tokens for a model without a price). Small pills show the session's [mode](#mode-pill) and [model](#model-pill), and a finished card shows its [cache clock](#cache-clock).
 - **How to use:** click a session to bring its app forward. Connect agents with **Connect your agents** in the notch, or under Agents in the menu bar menu.
-- **Good to know:** transcripts don't say whether a session has the 200k or the 1M context window. Visor counts it as 1M once it goes past 200k, or when the `model` setting asks for `[1m]`. Sessions are saved and restored after a restart, minus agents whose process has exited. Claude Code and Codex CLI (from its rollout's `turn_context.model`, per its docs, not a live run) show their model; Copilot CLI, Antigravity CLI, Gemini CLI and OpenCode show no model pill. The model peek is the least urgent news: it waits behind approvals, other peeks, the open notch and a locked screen, and never repeats after a restart. Codex CLI, OpenCode and Gemini CLI sessions come from their own files: no hooks and no approvals. They show while the agent runs in its folder, or for 30 minutes (working) or 10 minutes (finished) after the file last changed.
+- **Good to know:** transcripts don't say whether a session has the 200k or the 1M context window. Visor counts it as 1M once it goes past 200k, or when the `model` setting asks for `[1m]`. Sessions are saved and restored after a restart, minus agents whose process has exited. Codex CLI, OpenCode and Gemini CLI sessions come from their own files: no hooks and no approvals. They show while the agent runs in its folder, or for 30 minutes (working) or 10 minutes (finished) after the file last changed.
 - **How it works:** agent hooks send events to a Unix socket owned by Visor. See [Claude Code](how-it-works.md#claude-code-hooks), [Copilot CLI](how-it-works.md#copilot-cli-hooks) and [Antigravity CLI](how-it-works.md#antigravity-cli-hooks) hooks. The context ring reads the last reply in the session's transcript. The cost reads only the new bytes of the session's transcript and its subagents' transcripts, after each hook event, and starts over if the transcript is rewritten. Codex, OpenCode and Gemini sessions are read from their files, see [Codex CLI, OpenCode and Gemini CLI](how-it-works.md#codex-cli-opencode-and-gemini-cli).
+
+### Mode pill
+
+See which Claude Code sessions run without asking you.
+
+- **Works with:** Claude Code.
+- **What you see:** a pill on the card's second line: violet "no asks" when permissions are off, "auto-edit" when it accepts edits by itself, "plan" in plan mode; nothing in the default mode. The first time a session runs with permissions off, the closed notch peeks for 6 s with a violet sign and "asks nothing", once per session (a restart does not repeat it).
+- **Good to know:** display only: approvals never read the mode. When the card is tight, the host and then the agent's name give way first; a clash or Stuck warning and the cost come before the pill. The peek waits while the screen is locked, the notch is open or a one-time peek shows.
+- **How it works:** the `permission_mode` field of the session's own hook events, latest wins. See [Claude Code hooks](how-it-works.md#claude-code-hooks).
+
+### Model pill
+
+See which model each session uses, and when it changes.
+
+- **Works with:** Claude Code; Codex CLI (from its rollout's `turn_context.model`, per its docs, not a live run). Copilot CLI, Antigravity CLI, Gemini CLI and OpenCode show no model pill.
+- **What you see:** a small pill with the session's model (opus, sonnet, haiku) beside the mode pill when it fits, as plain text in place of the agent's name when the pill does not, cut short or left out on a narrow card. The card's hover always names the model. If a session switches model, for example from Opus to Sonnet, the closed notch says so once ("opus → sonnet") and the hover keeps the earlier one ("Model: sonnet, was opus").
+- **Good to know:** the model peek is the least urgent news: it waits behind approvals, other peeks, the open notch and a locked screen, and never repeats after a restart.
+- **How it works:** the model of the session's latest reply, from the same transcript read as the cost. See [Session cost and stuck watch](how-it-works.md#session-cost-and-stuck-watch).
+
+### Cache clock
+
+See whether a finished Claude Code session's prompt cache is still warm, so you know what your next reply costs.
+
+- **Works with:** Claude Code.
+- **What you see:** a finished card gets one more line. Warm, in mint with a bar that drains: "Cache warm · about 3m left". Cold, in grey: "Cache cold · 142k · about $0.53"; hover shows the full sentence, "Cache cold · next reply re-reads 142k · about $0.53".
+- **Good to know:** the cache lives 5 minutes, or 1 hour when the last reply wrote 1-hour cache. Shown only for a reply from this turn whose model has a price.
+- **How it works:** the last reply in the session's transcript and the time it stopped; the cold cost is at the cache-write rate. See [Session cost and stuck watch](how-it-works.md#session-cost-and-stuck-watch).
 
 ### Subagents
 
@@ -131,6 +194,16 @@ Move work to another agent when a Claude limit is about to run out.
 - **Good to know:** the note has the project, the task, the files touched and the last test outcome, never commands or tool input. Token-shaped text is redacted. It is copied as concealed and transient, so clipboard history skips it. The card clears by itself on a reset, a recovered pace, extra usage, a takeover or the session ending.
 - **How it works:** worked out from current limits, pace and live sessions only. Nothing is stored and nothing is typed anywhere.
 
+### Key spotted
+
+Know at once when something shaped like a key reaches an agent.
+
+- **Works with:** Claude Code, Copilot CLI and Antigravity CLI (hooks): prompts, commands and file writes.
+- **What you see:** the closed notch peeks for 6 s, "key in a prompt" (or a command, or a file), and the Agents tab shows a card naming only the kind, for example "A GitHub token is now in this session's transcript and was sent to the model. Rotating it is the safe move."
+- **How to use:** Got it drops the card. Show transcript reveals the session's transcript file in Finder (Claude Code only); Visor never opens or reads it.
+- **Good to know:** kinds are GitHub, Anthropic, OpenAI, Slack and AWS keys and private keys, matched by their own prefixes and shapes, never by a guess. Each key alerts once per session. Visor never shows, logs or saves a key: anywhere a card would show one (activity, approval preview, Stuck card, turn summary, handoff note), it shows its kind instead, like "[GitHub token]". An approval card still wins; a key peek waits for an unlock and then shows in place of the While you were away peek.
+- **How it works:** the same hook events Visor already receives, checked off the main thread. See [Claude Code hooks](how-it-works.md#claude-code-hooks).
+
 ### Provider status
 
 Know when the service behind an agent is having an incident.
@@ -146,8 +219,18 @@ See which MCP servers your agents use and whether they are failing.
 - **Works with:** Claude Code, Copilot CLI, Codex CLI, Gemini CLI, Antigravity CLI, OpenCode (server names); call counts come from Claude Code and Copilot CLI hooks.
 - **What you see:** one line under the sessions, for example "MCP 4 · figma failed 3x in web-shop".
 - **How to use:** click the line to open a list of every server with the agents that use it, its state and its most called tools.
-- **Good to know:** Visor reads only server names from the configs, never their values, and skips protected folders and folders outside your home.
+- **Good to know:** Visor reads only server names from the configs, never their values, and skips protected folders and folders outside your home. A server or tool name shaped like a key is screened where it enters: it shows by its kind when known ("hidden GitHub token"), else as "hidden name", and a key-shaped tool name as "hidden tool". It is still counted, and is never the subject of a tip.
 - **How it works:** see [MCP servers](how-it-works.md#mcp-servers).
+
+### Harness X-ray
+
+See what each Claude Code session carries before your first word, and what to trim.
+
+- **Works with:** Claude Code.
+- **What you see:** a Harness line under the MCP line, for example "Harness · 41k before your first word · figma unused", ending with "· 3 tips" when there are [tips](#tips). Opening it lists the tips first, then one bar per session with the exact total at its first reply and an "about" split by system and built-in tools, MCP servers, instruction files, skills and your prompt, then skill rows: what each skill's listing costs every session, its runs in 30 days, or a flag.
+- **How to use:** click the Harness line. Click a session row to see that project's skills.
+- **Good to know:** an MCP server is called unused when at least 3 of the project's 5 latest earlier sessions listed it and at least 80% of those never called it. Read once per session, after its first reply; nothing is polled.
+- **How it works:** the session's transcript, plus the project's earlier transcripts in Claude Code's `projects` folder. See [Tips](how-it-works.md#tips).
 
 ### Tips
 
@@ -155,7 +238,7 @@ Advice on how you work with your agents, backed by numbers Visor measured.
 
 - **Works with:** Claude Code (cold cache restarts, heavy instructions, unused MCP servers, skills); Copilot CLI (instruction files by size).
 - **What you see:** the Harness line ends with "· 3 tips", the number of tips in its list. Opening it lists each tip first, with its number, the project and a next step of up to two lines, for example "Cache went cold 3 times today" over "web-shop · Each restart rewrote 62k tokens. Replies more than 5 min apart start cold." Under the session bars, one row per skill: what its listing costs every session, its runs in 30 days, or a flag (unused, overlaps, too long, no description).
-- **How to use:** click the Harness line. Got it hides a tip for 7 days; x turns that kind of tip off for good. With more than five tips, "+N more" shows the rest and "Show fewer" folds them. Click a session row to see that project's skills.
+- **How to use:** click the [Harness](#harness-x-ray) line. Got it hides a tip for 7 days; x turns that kind of tip off for good. With more than five tips, "+N more" shows the rest and "Show fewer" folds them. Click a session row to see that project's skills.
 - **Good to know:** no peeks, no badges, nothing in the closed notch. A `/skill` command and the Skill call it starts count as one run. Visor only advises: it changes no settings.
 - **How it works:** see [Tips](how-it-works.md#tips).
 
@@ -299,6 +382,9 @@ Put your own things in the notch with small Lua files.
 | Two marks and "same file" | A [clash warning](#clash-warning) |
 | Peek, then a "Stuck?" card | An agent is [stuck](#stuck-warning) on the same call |
 | Peek with a count and "while you were away" | Things [changed while you were away](#while-you-were-away) |
+| Peek "key in a prompt", "a command" or "a file" | A [key was spotted](#key-spotted) |
+| Violet sign and "asks nothing" | A session runs with [permissions off](#mode-pill) |
+| Peek "opus → sonnet" | A session [switched model](#model-pill) |
 | Peek about a limit | A [limit handoff](#limit-handoff) is offered |
 
 A local build (not the release) looks like the release when closed. It shows a faint grid at the bottom of the open panel, a pen line under the launch hello, a blueprint app icon and a hatched menu bar icon; its first menu line shows version, commit and worktree.
