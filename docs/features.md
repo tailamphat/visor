@@ -117,10 +117,10 @@ See whether a finished Claude Code session's prompt cache is still warm, so you 
 See the helpers a Claude Code session starts, instead of a stream of their tools.
 
 - **Works with:** Claude Code (full list), Copilot CLI (count only, from its task calls).
-- **What you see:** the card says "Waiting on 3 helpers". A ⑂ button with the count (9+ past nine) opens a list under the cards: each helper's task, its type and what it is doing now, running ones first, at most six rows and "+n more". In the office, up to three small copies of the agent sit at its side while helpers run ("+n" past that); a helper that finishes hands over a sheet of paper and walks off.
-- **How to use:** click the ⑂ button.
-- **Good to know:** Visor keeps at most 20 helpers per session (finished ones clear on your next prompt) and redraws the notch at most four times a second, so many helpers can't flood it.
-- **How it works:** the `SubagentStart` and `SubagentStop` hooks, and the `agent_id` on a subagent's own tool events.
+- **What you see:** the card says "Waiting on 3 helpers". A ⑂ button with the count (9+ past nine), or a click on that line, opens a trace under the cards: one row per helper, nested under the helper that started it, with a bar on a shared time axis coloured by state. Running bars grow. The critical path is outlined and named, failures are noted, and each row shows its cost. In the office, up to three small copies of the agent sit at its side while helpers run ("+n" past that); a helper that finishes hands over a sheet of paper and walks off. In the closed notch, Claude Code's mark carries a neutral count of running helpers (9+ past nine) and its hover adds "helpers 4 of 6 done". When a helper fails, the notch peeks for 6 s with a red "!" and "perf helper failed"; more failures in the same session add to that peek.
+- **How to use:** click the ⑂ button, then a row to open its detail card: type, agent type, time, task, current tool, tool counts, context, cost, model, and what that helper started with (its own [Harness X-ray](#harness-x-ray) split).
+- **Good to know:** Visor keeps at most 20 helpers per session (finished ones clear on your next prompt) and redraws the notch at most four times a second, so many helpers can't flood it. A helper finishing or being interrupted never peeks. The full trace is Claude Code only.
+- **How it works:** the `SubagentStart` and `SubagentStop` hooks, the `agent_id` on a subagent's own tool events, and each helper's own transcript in the session's `subagents` folder for its stats.
 
 ### Approvals
 
@@ -406,6 +406,7 @@ Put your own things in the notch with small Lua files.
 | Peek with a count and "while you were away" | Things [changed while you were away](#while-you-were-away) |
 | Peek "key in a prompt", "a command" or "a file" | A [key was spotted](#key-spotted) |
 | Violet sign and "asks nothing" | A session runs with [permissions off](#mode-pill) |
+| Count on an agent mark, or a red "!" peek "helper failed" | Running [helpers](#subagents), or one that failed |
 | Peek "opus → sonnet" | A session [switched model](#model-pill) |
 | Peek about a limit | A [limit handoff](#limit-handoff) is offered |
 

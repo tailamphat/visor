@@ -17,7 +17,7 @@ Every source below uses the same labels, left out when empty: **Reads**, **Netwo
 
 - **Reads:** Claude Code [hooks](https://code.claude.com/docs/en/hooks). Connecting adds `~/Library/Application Support/Visor/agent-hook.sh` to `~/.claude/settings.json`; a one-time backup is saved as `settings.json.visor-backup`.
 - **Network:** none. The script sends each event to a Unix socket owned by the app.
-- **Good to know:** the script always exits 0, so Claude Code is never blocked when Visor isn't running.
+- **Good to know:** the script always exits 0, so Claude Code is never blocked when Visor isn't running. Helpers (subagents) come from the `SubagentStart`, `SubagentStop` and failure hooks, and their stats from each helper's own transcript under the session's `subagents` folder, read on your Mac. Key spotted checks prompts, commands and file writes in these events in memory only: a key is never stored or logged.
 
 ### Copilot CLI hooks
 

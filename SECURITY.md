@@ -26,7 +26,8 @@ Out of scope: problems that need an attacker who already runs code as your user,
 - Network calls go only to the usage APIs of the tools you connect (`api.anthropic.com`, GitHub's Copilot API, `opencode.ai`), the Claude and GitHub status pages, the release radar's public feeds (`registry.npmjs.org`, `formulae.brew.sh`, `api.github.com`, no sign-in), the update feed, and the hosts your plugins list.
 - Per-session cost reads Claude Code transcripts on your Mac. The limit handoff note is copied to the clipboard as concealed and transient, carries no commands or tool input, and is never sent anywhere.
 - Sign-ins are read when needed and never written or refreshed by Visor.
+- Key spotted looks at prompts, commands, file writes and tool input in memory only, to name a key's kind. A key is never shown, logged or saved. Key-shaped MCP server and tool names are screened the same way.
 - Codex CLI, OpenCode and Gemini CLI sessions, and MCP server names (never values), are read from those tools' own files. The release radar's Update button opens a Terminal window running a private, self-removing script.
-- Visor writes a hook entry in each connected agent's settings and its own files in `~/Library/Application Support/Visor/`, plus logs in `~/Library/Logs/Visor/` (the approvals log records agent, project folder, tool and outcome, never commands or file contents).
+- Visor writes a hook entry in each connected agent's settings and its own files in `~/Library/Application Support/Visor/` (including `tips.json`: Got it dates and counts, names and numbers only, never prompt text), plus logs in `~/Library/Logs/Visor/` (the approvals log records agent, project folder, tool and outcome, never commands or file contents).
 
 Every source, endpoint and refresh interval is listed in [docs/how-it-works.md](docs/how-it-works.md).
