@@ -74,7 +74,7 @@ struct FeaturedTests {
     @Test func featuredBlockComesFirst() {
         #expect(Self.lines.first { $0.hasPrefix("## ") } == "## Featured")
         let subs = Self.block.filter { $0.hasPrefix("### ") }
-        #expect(subs == ["### Pillars", "### Trust", "### Highlights", "### Keep it fresh"])
+        #expect(subs == ["### Pillars", "### Trust", "### Welcome", "### Highlights", "### Keep it fresh"])
     }
 
     @Test func pillarsMatchTheDoc() {
@@ -151,5 +151,84 @@ struct FeaturedTests {
         strings += [Featured.trust.readme, Featured.trust.welcome] + Featured.trust.chips
         #expect(!strings.contains { $0.contains(dash) })
         #expect(!Self.doc.contains(dash))
+    }
+    // MARK: The first-launch welcome
+
+    @Test func welcomeCopyIsExact() {
+        let w = Featured.welcome
+        #expect(w.title == "Hi, I'm Visor")
+        #expect(w.sub == "I'll open up here when your agents need you.")
+        #expect(w.rows.map(\.mark) == ["!", "\u{2713}", "%"])
+        #expect(w.rows.map(\.title) == ["Say yes from here", "Every agent at once", "Before you run out"])
+        #expect(w.rows.map(\.line) == [
+            "Allow or deny with Return or Esc, no terminal hunt.",
+            "Hover me to see who works, who waits, what's done.",
+            "Limits and pace; time left shows here when it's close.",
+        ])
+        #expect(w.button == "Get started")
+    }
+
+    @Test func welcomeRowsFollowThePillars() {
+        let rows = Featured.welcome.rows
+        #expect(rows.count == Featured.pillars.count)
+        #expect(rows.map(\.pillar) == Array(Featured.pillars.indices))
+    }
+
+    @Test func welcomeMarksMatchTheirSymbols() {
+        // The view draws `symbol`; `mark` is the same sign in the docs block.
+        let symbols = ["!": "exclamationmark", "\u{2713}": "checkmark", "%": "percent"]
+        for row in Featured.welcome.rows {
+            #expect(symbols[row.mark] == row.symbol, "\(row.title): mark \(row.mark) but symbol \(row.symbol)")
+        }
+    }
+
+    @Test func welcomeTrustIsTheTrustLine() {
+        #expect(Featured.welcome.trust == Featured.trust.welcome)
+        #expect(Self.item("Welcome", in: Self.sub("Trust")) == Featured.welcome.trust)
+    }
+
+    @Test func welcomeBlockMatchesFeatured() {
+        let sub = Self.sub("Welcome")
+        let w = Featured.welcome
+        #expect(Self.item("Title", in: sub) == w.title)
+        #expect(Self.item("Sub", in: sub) == w.sub)
+        #expect(Self.item("Button", in: sub) == w.button)
+        let rows = Self.rows(sub)
+        #expect(rows == w.rows.map { [$0.mark, $0.title, $0.line] })
+    }
+
+    @Test func welcomeHeights() {
+        #expect(Featured.Welcome.height == 260)
+        #expect(Featured.Welcome.briefHeight == 112)
+    }
+
+    @Test func welcomeFitsTheWindow() {
+        // NotchLayout: contentTop 8, inset NotchEars.panelInset, listMaxHeight 402, window 480.
+        for notch in [32.0, 38.0] {
+            let room = Featured.Welcome.room(notch: notch, contentTop: 8, inset: NotchEars.panelInset, maxPanel: 402)
+            #expect(room >= Featured.Welcome.height)
+            #expect(notch + 8 + Featured.Welcome.height + NotchEars.panelInset <= 402)
+        }
+        #expect(402 < 480)
+    }
+
+    @Test func welcomeDropsTrustFirst() {
+        let full = Featured.Welcome.height
+        #expect(Featured.Welcome.parts(room: full) == [.sub, .trust])
+        #expect(Featured.Welcome.parts(room: full + 100) == [.sub, .trust])
+        #expect(Featured.Welcome.parts(room: full - 1) == [.sub])
+        #expect(Featured.Welcome.parts(room: full - Featured.Welcome.trustNeed) == [.sub])
+        #expect(Featured.Welcome.parts(room: full - Featured.Welcome.trustNeed - 1) == [])
+        #expect(Featured.Welcome.parts(room: 0) == [])
+        // The room a panel gives is capped at the welcome's own height.
+        #expect(Featured.Welcome.room(notch: 32, contentTop: 8, inset: 18, maxPanel: 402) == full)
+        #expect(Featured.Welcome.room(notch: 32, contentTop: 8, inset: 18, maxPanel: 300) == 242)
+    }
+
+    @Test func welcomeCopyHasNoDashesOrKeys() {
+        let w = Featured.welcome
+        let strings = [w.title, w.sub, w.button, w.trust] + w.rows.flatMap { [$0.mark, $0.title, $0.line] }
+        #expect(!strings.contains { $0.contains("\u{2014}") })
+        #expect(!strings.contains { !KeyShapes.kinds(in: $0).isEmpty })
     }
 }

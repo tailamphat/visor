@@ -29,6 +29,21 @@ What Visor is for, in three pillars, a trust line and six highlights. This block
 - Website: Stays on your Mac | No account | No AI inside | Keys shown only by kind | ~0% CPU at rest | Open source
 - Welcome: Stays on this Mac · no account · ~0% CPU
 
+### Welcome
+
+The first-launch welcome (shown once; every later launch shows the short hello). Its rows are the pillars, shortened to fit the notch; the trust line is the Welcome line above.
+
+- Title: Hi, I'm Visor
+- Sub: I'll open up here when your agents need you.
+
+| Mark | Row | Line |
+|---|---|---|
+| ! | Say yes from here | Allow or deny with Return or Esc, no terminal hunt. |
+| ✓ | Every agent at once | Hover me to see who works, who waits, what's done. |
+| % | Before you run out | Limits and pace; time left shows here when it's close. |
+
+- Button: Get started
+
 ### Highlights
 
 | Highlight | README | Website title | Website | Entry |
@@ -352,7 +367,7 @@ Keep your Mac from sleeping while agents work.
 
 Visor says hello each time it starts.
 
-- **What you see:** the intro plays, then the notch opens. The first launch shows the full welcome: "Hi, I'm Visor", a line about what Visor does and **Get started**. Every later launch shows a short "Hi, I'm Visor" with the version.
+- **What you see:** the intro plays, then the notch opens. The first launch shows the full welcome, a taller panel: "Hi, I'm Visor", the three pillars as one line each (the [Welcome](#welcome) wording), the trust line and **Get started**. Every later launch shows a short "Hi, I'm Visor" with the version.
 - **How to use:** on the first launch, click **Get started** (or press Return) to close the welcome. The short hello closes by itself after 3 seconds, or on a click.
 - **Good to know:** the short hello gives way to an approval, to the pointer over the notch and to a tab click.
 

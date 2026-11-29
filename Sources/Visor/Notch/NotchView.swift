@@ -76,6 +76,16 @@ struct NotchLayout {
                                  helpersHeight: helpers.map { Double(HelpersList.height(for: $0, model: model)) + 6 } ?? 0)
     }
 
+    /// The full welcome's content room: its own 260 pt, less only when the tallest
+    /// panel can't hold it under this notch (then its trust line gives way first).
+    /// The window is a fixed 480 pt at the top of the screen, so the screen never
+    /// cuts a panel; `listMaxHeight` is the one bound, as for Agents and Plugins.
+    /// With today's notches (32 to 38 pt) the room is always the full 260.
+    var welcomeRoom: CGFloat {
+        CGFloat(Featured.Welcome.room(notch: Double(notch.height), contentTop: Double(Self.contentTop),
+                                      inset: Double(Self.inset), maxPanel: Double(Self.listMaxHeight)))
+    }
+
     /// The content height the Agents list may take before the panel stops growing.
     var agentsMaxContent: Double { Double(Self.listMaxHeight - notch.height - Self.contentTop - Self.inset) }
 
@@ -94,7 +104,10 @@ struct NotchLayout {
                 return CGSize(width: Self.approvalSize.width,
                               height: Self.approvalSize.height + (first.alwaysAllowLabel == nil ? 0 : Self.approvalAlwaysExtra))
             }
-            if model.welcome { return CGSize(width: Self.width, height: fitting(WelcomeView.height)) }
+            if model.welcome {
+                // The short hello keeps its 112 pt; the full welcome takes its room, up to 260 pt.
+                return CGSize(width: Self.width, height: fitting(model.welcomeBrief ? WelcomeView.briefHeight : welcomeRoom))
+            }
             if model.summary != nil { return CGSize(width: Self.width, height: fitting(TurnSummaryView.height)) }
             if model.limitBack != nil { return CGSize(width: Self.expandedSize.width, height: fitting(Self.limitBackContent)) }
             if model.narrowMusic {
@@ -668,7 +681,7 @@ struct ExpandedView: View {
                 if let approval = model.approvals.first {
                     ApprovalView(model: model, request: approval)
                 } else if model.welcome {
-                    WelcomeView(model: model)
+                    WelcomeView(model: model, room: layout.welcomeRoom)
                 } else if let summary = model.summary {
                     TurnSummaryView(model: model, turn: summary)
                 } else if let back = model.limitBack {

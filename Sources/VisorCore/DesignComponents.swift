@@ -66,6 +66,11 @@ public enum DesignComponents {
         Measurement(name: "IntroLight.trailRadius", value: IntroLight.trailRadius, scale: nil),
         Measurement(name: "IntroLight.glowRadius", value: IntroLight.glowRadius, scale: nil),
         Measurement(name: "IntroLight.sparkRadius", value: IntroLight.sparkRadius, scale: nil),
+        Measurement(name: "Welcome.mark", value: Welcome.mark, scale: DesignScale.space),
+        Measurement(name: "Welcome.rowGap", value: Welcome.rowGap, scale: DesignScale.space),
+        Measurement(name: "Welcome.markGap", value: Welcome.markGap, scale: DesignScale.space),
+        Measurement(name: "Welcome.cardInset", value: Welcome.cardInset, scale: DesignScale.size),
+        Measurement(name: "Welcome.gap", value: Welcome.gap, scale: DesignScale.space),
         Measurement(name: "Blueprint.cell", value: Blueprint.cell, scale: DesignScale.space),
         Measurement(name: "Blueprint.gridOpacity", value: Blueprint.gridOpacity, scale: DesignScale.fill),
         Measurement(name: "Blueprint.height", value: Blueprint.height, scale: nil),
@@ -191,6 +196,18 @@ public enum DesignComponents {
         public static let trailRadius: Double = 4
         public static let glowRadius: Double = 16
         public static let sparkRadius: Double = 2
+    }
+
+    /// The first-launch welcome's pillar card (Intro.swift, mockup FT2 A): three
+    /// rows, each a tinted mark beside a title over one line.
+    public enum Welcome {
+        /// The mark's circle, in points.
+        public static let mark = T.Space.xxl
+        public static let rowGap = T.Space.sm
+        public static let markGap = T.Space.md
+        public static let cardInset = T.Size.cardInset
+        /// Between the welcome's title, sub line, card, button and trust line.
+        public static let gap = T.Space.sm
     }
 
     /// A local build's look (mockup E1 "Blueprint"): the drafting grid behind

@@ -188,19 +188,24 @@ final class IntroController {
     }
 }
 
-/// What the notch says at launch: the first time, hello, what Visor does and a
-/// way in; every time after, the short hello with the version.
+/// What the notch says at launch: the first time, hello, the three pillars, the
+/// trust line and a way in (mockup FT2 A); every time after, the short hello with
+/// the version. Words from `Featured.welcome`.
 struct WelcomeView: View {
     let model: AppModel
-    static let height: CGFloat = 112
+    /// The full welcome's content room (`NotchLayout.welcomeRoom`): its own height,
+    /// less on a short panel, where the trust line and then the sub line give way.
+    var room = CGFloat(Featured.Welcome.height)
+    /// The short hello's content height.
+    static let briefHeight = CGFloat(Featured.Welcome.briefHeight)
 
     var body: some View {
         let settled = model.welcomeSettled
-        VStack(spacing: 6) {
+        VStack(spacing: CGFloat(DesignComponents.Welcome.gap)) {
             // A focus pull: the letters start wide apart and blurred, then drift
             // together as the blur clears.
             HStack(spacing: settled ? -0.3 : 9) {
-                ForEach(Array("Hi, I'm Visor".enumerated()), id: \.offset) { _, letter in
+                ForEach(Array(Featured.welcome.title.enumerated()), id: \.offset) { _, letter in
                     Text(String(letter))
                 }
             }
@@ -221,15 +226,22 @@ struct WelcomeView: View {
                     .opacity(settled ? 1 : 0)
                     .animation(.easeOut(duration: 0.6).delay(0.9), value: settled)
             } else {
+                let copy = Featured.welcome
+                let parts = Featured.Welcome.parts(room: Double(room))
                 Group {
-                    Text("I live up here: your agents, usage, music and clipboard.")
-                        .font(DS.font(.md)).foregroundStyle(Theme.textSecondary)
-                // The Allow button's style and key: mint with dark text, Return presses it.
-                Button { model.dismissWelcome() } label: {
-                    Label { KeyHint(title: "Get started", key: "↩") } icon: { Image(systemName: "checkmark") }
-                }
-                .buttonStyle(ConsentButton(kind: .allow))
-                .padding(.top, 6)
+                    if parts.contains(.sub) {
+                        Text(copy.sub).font(DS.font(.md)).foregroundStyle(Theme.textSecondary)
+                    }
+                    WelcomePillars(rows: copy.rows).padding(.top, DS.Space.xs)
+                    // The Allow button's style and key: mint with dark text, Return presses it.
+                    Button { model.dismissWelcome() } label: {
+                        Label { KeyHint(title: copy.button, key: "↩") } icon: { Image(systemName: "checkmark") }
+                    }
+                    .buttonStyle(ConsentButton(kind: .allow))
+                    .padding(.top, DS.Space.xs)
+                    if parts.contains(.trust) {
+                        Text(copy.trust).font(DS.font(.sm)).foregroundStyle(Theme.textMuted)
+                    }
                 }
                 // The line and the button follow once the title has landed.
                 .opacity(settled ? 1 : 0)
@@ -246,6 +258,39 @@ struct WelcomeView: View {
             if !model.showsCard { model.expanded = false }
         }
         .onAppear { DispatchQueue.main.async { model.welcomeSettled = true } }
+    }
+}
+
+/// The welcome's three pillars in one raised card: a mark in its tint (approval
+/// amber, done green, accent blue, as the closed notch shows them), a title over one line.
+private struct WelcomePillars: View {
+    private typealias W = DesignComponents.Welcome
+    let rows: [Featured.WelcomeRow]
+    /// One per pillar, in `Featured.pillars` order.
+    private static let tints = [Theme.warning, Theme.good, Theme.accent]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CGFloat(W.rowGap)) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                // Keyed by the row's pillar, so a reordered row keeps its colour.
+                let tint = Self.tints[row.pillar % Self.tints.count]
+                HStack(spacing: CGFloat(W.markGap)) {
+                    Image(systemName: row.symbol)
+                        .font(DS.font(.sm, .bold))
+                        .foregroundStyle(tint.onColour)
+                        .frame(width: CGFloat(W.mark), height: CGFloat(W.mark))
+                        .background(Circle().fill(tint.solidFill))
+                    VStack(alignment: .leading, spacing: DS.Space.none) {
+                        Text(row.title).font(DS.font(.md, .semibold)).foregroundStyle(Theme.textPrimary)
+                        Text(row.line).font(DS.font(.base)).foregroundStyle(Theme.textSecondary)
+                    }
+                    .lineLimit(1)
+                }
+            }
+        }
+        .padding(CGFloat(W.cardInset))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous).fill(Theme.raised))
     }
 }
 

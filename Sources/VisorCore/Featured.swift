@@ -78,4 +78,61 @@ public enum Featured {
                   website: "Watch your sessions at work in a night studio, a hangar or a starship.",
                   anchor: "office"),
     ]
+
+    /// One pillar as the first-launch welcome says it: a mark, a short title and one line.
+    public struct WelcomeRow: Equatable, Sendable {
+        /// The mark in its tinted circle, the same signs the closed notch uses: "!", "✓", "%".
+        public let mark: String
+        /// SF Symbol drawing the mark.
+        public let symbol: String
+        public let title: String
+        public let line: String
+        /// Index into `pillars`.
+        public let pillar: Int
+    }
+
+    /// The first-launch welcome (Intro.swift `WelcomeView`). The "Welcome" part of the
+    /// docs/features.md Featured block holds the same words; `FeaturedTests` checks both.
+    public struct Welcome: Equatable, Sendable {
+        public let title: String
+        public let sub: String
+        public let rows: [WelcomeRow]
+        public let button: String
+        public let trust: String
+
+        /// Content height of the full welcome; the short hello keeps `briefHeight`.
+        public static let height: Double = 260
+        public static let briefHeight: Double = 112
+
+        /// The parts that give way when the content room is short: the trust line first, then the sub line.
+        public enum Part: Hashable, Sendable { case sub, trust }
+        /// Room the trust line takes, with its gap; below that the sub line goes too.
+        public static let trustNeed: Double = 18
+
+        /// The content room a panel up to `maxPanel` tall gives under a notch this tall, capped at `height`.
+        public static func room(notch: Double, contentTop: Double, inset: Double, maxPanel: Double) -> Double {
+            max(0, min(height, maxPanel - notch - contentTop - inset))
+        }
+
+        /// Which optional parts fit in `room`; the title, rows and button always show.
+        public static func parts(room: Double) -> Set<Part> {
+            if room >= height { return [.sub, .trust] }
+            if room >= height - trustNeed { return [.sub] }
+            return []
+        }
+    }
+
+    public static let welcome = Welcome(
+        title: "Hi, I'm Visor",
+        sub: "I'll open up here when your agents need you.",
+        rows: [
+            WelcomeRow(mark: "!", symbol: "exclamationmark", title: "Say yes from here",
+                       line: "Allow or deny with Return or Esc, no terminal hunt.", pillar: 0),
+            WelcomeRow(mark: "\u{2713}", symbol: "checkmark", title: "Every agent at once",
+                       line: "Hover me to see who works, who waits, what's done.", pillar: 1),
+            WelcomeRow(mark: "%", symbol: "percent", title: "Before you run out",
+                       line: "Limits and pace; time left shows here when it's close.", pillar: 2),
+        ],
+        button: "Get started",
+        trust: trust.welcome)
 }
