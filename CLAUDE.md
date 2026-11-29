@@ -56,6 +56,7 @@ Debug builds (`swift build --product Visor`, run `.build/debug/Visor`) listen on
 - `{"event":"_musicCommand","raw":{"command":"playPause|next|previous"}}` presses a music button
 - `{"event":"_model","raw":{"session":"<id>","model":"claude-sonnet-4-5"}}` sets a session's model and runs the model-switch peek path (first session when `session` is left out; only Claude Code and Codex sessions take a model)
 - `{"event":"_tip","raw":{"kind":"coldCache","agent":"claude","project":"web-shop","subject":"figma"}}` fakes a tip of any kind through the real builders (project is `/Users/me/<project>`); `"press":"gotit|off"` presses the first row's buttons, `"more|fewer"` the fold row, `"clear":true` drops fakes, `"reset":true` empties the tips state, `"tracked":31` backdates tracking so unused skills can show
+- `{"event":"_xray","raw":{"mcpKey":"github|openai|opaque"}}` gives the first session an X-ray with figma, context7 and one server whose key-shaped name is built in memory and screened (never written anywhere); its MCP labels go to `~/Library/Logs/Visor/xray-debug.log`
 
 Send with `printf '%s\n' '<json>' | nc -U "$HOME/Library/Application Support/Visor/hook-debug.sock"`. Fake agent sessions with real hook events (`PreToolUse`, `PermissionRequest`, ...) and the pid of any running process. Screenshot with `screencapture -x -R x,y,w,h file.png`. Run the debug build with `VISOR_NO_MUSIC=1` to skip scripting players. Quit Notchy first if it's running: it draws over the notch. Relaunch the release build afterwards.
 
