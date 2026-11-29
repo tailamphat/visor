@@ -202,3 +202,7 @@ Enforced everywhere: `scripts/check.sh` and `DesignAdoptionTests` scan every Swi
 1. Declare the setting: an `AppModel` property backed by `UserDefaults` with `didSet`, or a static computed property on `AppDelegate` like `approvalsInNotch` when only services read it.
 2. In `AppDelegate+Menu.swift`, `menuNeedsUpdate`: `addToggle(to: menu, "Title", on: value, #selector(toggleX))` in the right section.
 3. Add `@objc private func toggleX()` that flips the value; any service reacts through a closure such as `awakeChanged`.
+
+### Featured surfaces
+
+The Featured block in `docs/features.md` is the one source for the 3 pillars, trust line and 6 highlights; `Sources/VisorCore/Featured.swift` mirrors it. `FeaturedTests` checks the block against `Featured.swift`, `FeaturedSurfacesTests` checks the README, `docs/index.html` and the welcome. `scripts/check-featured.sh` runs both, and `scripts/release-preflight.sh` calls it, so a release stops when a surface drifts. A feature joins the six only by swapping one out (the release skill asks), and every shipped feature adds its `docs/features.md` entry in the same commit.

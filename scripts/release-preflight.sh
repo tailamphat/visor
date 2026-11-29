@@ -120,6 +120,16 @@ else
   echo "skip  scripts/check.sh (--no-check)"
 fi
 
+# Featured block: README, website and welcome say what docs/features.md says.
+FLOG="$(mktemp)"
+if scripts/check-featured.sh > "$FLOG" 2>&1; then
+  pass "featured surfaces (README, website, welcome) match docs/features.md"
+else
+  fail "featured surfaces drift from docs/features.md (fix the surface, not the test)"
+  sed 's/^/      /' "$FLOG"
+fi
+rm -f "$FLOG"
+
 if [[ $FAILED == 1 ]]; then
   echo "preflight: FAIL"
   exit 1

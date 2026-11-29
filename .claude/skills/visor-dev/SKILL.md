@@ -35,6 +35,7 @@ Never auto-approve these. Stop and ask the user:
 Write `plans/<slug>.md` in the session scratchpad (not the repo) from `plan-template.md`. Sections in order: Request (verbatim), Goal, Size, Done when, Auto criteria, Out of scope, Files in order, Tests first, Proof script, Risks and assumptions.
 
 - Every Done-when row traces to a phrase of the request and names its verifier: a test, a check.sh rule, a proof step with a screenshot, or a perf limit. Never "looks good".
+- Every shipped `feat` adds its `docs/features.md` entry in the same commit (a Done-when row, verified by `FeaturedTests`/a grep). It joins the Featured block only by swapping one of the 6 out.
 - Always add the auto criteria: idle CPU <= baseline + 0.2%; check.sh 0 hits and all tests pass; for UI, balanced around the camera; for hooks, debug socket only.
 - Files follow the matching `docs/architecture.md` recipe, VisorCore first.
 - Resolve open questions to the narrower, safer reading and list them.

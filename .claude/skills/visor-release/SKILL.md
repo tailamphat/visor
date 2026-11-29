@@ -30,7 +30,7 @@ Two stops for the user: the review (STOP 1) and the ship (STOP 2). Nothing leave
 scripts/release-preflight.sh {version}
 ```
 
-If no version was given, run step 2 first and use its suggested version. Any FAIL: show the list and stop. `--no-check` skips `scripts/check.sh` only on a rerun right after a pass.
+If no version was given, run step 2 first and use its suggested version. Any FAIL: show the list and stop. `--no-check` skips `scripts/check.sh` only on a rerun right after a pass. The preflight also runs `scripts/check-featured.sh` (README, website and welcome against the Featured block in `docs/features.md`); a FAIL names the surface. Then ask the user: "Does any feature in this release beat one of the 6? (a feature joins only by swapping one out)". If yes, the swap goes through `docs/features.md` first.
 
 ## 2. Changes
 
