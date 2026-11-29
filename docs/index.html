@@ -779,11 +779,11 @@
   .wdots { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
   .wdots span { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.7); }
   .wdots span.on { background: #fff; color: #111; }
-  .wpick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--ink-3); margin-top: 4px; }
+  .wpick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-basis: 100%; font-size: 13px; color: var(--ink-3); margin-top: 4px; }
   .wpick[hidden] { display: none; }
   .wbtn { font: 500 13px var(--sans); color: var(--ink-2); background: transparent; border: 1px solid var(--rule); border-radius: 99px; padding: 4px 12px; cursor: pointer; }
   .wbtn[aria-pressed="true"] { background: var(--link); border-color: var(--link); color: #fff; }
-  .dock .wpick { justify-content: center; margin-top: 10px; }
+  .dock .wpick { justify-content: center; margin-top: 10px; flex-basis: 100%; }
   .real[data-world][hidden], .room[data-world][hidden] { display: none; }
   .wl-narrow { display: none; }
   @media (max-width: 1080px) { .wl-wide { display: none; } .wl-narrow { display: inline; } }
