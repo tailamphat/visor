@@ -52,6 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static let maxKeysPending = 256
     /// A key peek the "limit is back" card covered (or that came while it showed), shown again after it.
     private var keyCovered: Int?
+    /// Cards that came while the notch was open, shown once it closes (`HeldCards`).
+    private var held = HeldCards()
+    /// The one pending "show a held limit card" after a close; a new close replaces it.
+    private var heldLimitWork: DispatchWorkItem?
     /// The session whose "asks nothing" peek shows, so a key peek replacing it can offer it again.
     private var modePeekSession: String?
     /// When the showing model peek appeared: one replaced within `ModelPeekGate.seenAfter` comes back.
@@ -259,7 +263,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.refreshVolume = { [weak self] in self?.music.refreshVolume() }
         model.decide = { [weak self] request, decision in self?.decide(request, decision) }
         model.focusAgent = { [weak self] session in self?.focus(session) }
-        model.collapsed = { [weak self] in self?.noteModelPeeks() }
+        model.collapsed = { [weak self] in self?.notchClosed() }
         model.viewDiff = { [weak self] turn in self?.openDiff(turn) }
         status.onNew = { [weak self] agent, incident in self?.show(.status(agent: agent, incident), for: 6) }
         status.start()
@@ -474,10 +478,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Limit is back
 
+    /// What a held card must not cover: the open panel, an approval, a summary
+    /// waiting on its done peek, the lock screen.
+    private var heldScreen: HeldCards.Screen {
+        HeldCards.Screen(expanded: model.expanded, showsCard: model.showsCard,
+                         summaryReady: model.summary != nil, locked: awayWatch.isLocked)
+    }
+
     /// Opens the notch on the refilled meter for a few seconds. Not over an
-    /// approval, and not while you're already using the open notch.
+    /// approval, a waiting summary or the lock screen, and not while you're
+    /// already using the open notch: then it is held (`HeldCards`) and shows
+    /// when the notch is free (`showHeldLimit`).
     private func showLimitBack(_ back: LimitReturn) {
-        guard !model.expanded, !model.showsCard else { return }
+        guard let now = held.limitBack(back, screen: heldScreen, at: Date()) else { return }
+        presentLimitBack(now)
+    }
+
+    /// A held "limit is back" card opens the notch once things settle (never
+    /// from inside `expanded`'s observer) and only if the notch is still free.
+    /// Called after a close, when a peek ends and at unlock.
+    private func showHeldLimit() {
+        guard !held.limits.isEmpty else { return }
+        heldLimitWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.heldLimitWork = nil
+                guard let next = self.held.nextLimit(screen: self.heldScreen, at: Date()) else {
+                    // All held cards went stale: what waited behind them may show.
+                    if self.held.limits.isEmpty { self.noteModelPeeks() }
+                    return
+                }
+                self.presentLimitBack(next)
+            }
+        }
+        heldLimitWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
+    private func presentLimitBack(_ back: LimitReturn) {
         // A key peek it covers comes back when the card goes.
         if case .key(let shown)? = model.peek { keyCovered = shown.id }
         model.limitBack = back
@@ -1044,11 +1083,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         publishAgents()
         if let done = agents.finished(message) {
             awayWatch.noteFinished(done, at: Date())
-            // Its summary waits behind the peek, unless the notch is already open for something
-            // else, or a key peek kept the notch (then the click shows the key card).
-            let shown = show(.done(done), for: 5)
-            if KeyNotice.takesSummary(peekShown: shown, expanded: model.expanded, hasStats: !done.stats.isEmpty) { model.summary = done }
+            // Under a "limit is back" card the done peek would run out unseen: it plays after the card.
+            if !held.turnEnded(done, limitCardShows: model.limitBack != nil) { playDone(done) }
         }
+    }
+
+    /// A finished turn's "done" peek. Its summary waits behind the peek, unless
+    /// the notch is already open for something else (then it is held with the
+    /// peek for a close), or a key peek kept the notch (then the click shows the key card).
+    private func playDone(_ done: FinishedTurn) {
+        let shown = show(.done(done), for: 5)
+        if KeyNotice.takesSummary(peekShown: shown, expanded: model.expanded, hasStats: !done.stats.isEmpty) { model.summary = done }
+        // Open: held with its peek, ready if the notch closes while that peek still shows.
+        held.finished(done, peekShown: shown, expanded: model.expanded)
     }
 
     /// Sessions read from an agent's files: onto the board, with the host app
@@ -1096,6 +1143,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         saveAgentsSoon()
         show(.model(ModelSwitchPeek(session: id, agent: session.agent, project: session.project,
                                     from: session.previousModel, to: to)), for: 6)
+    }
+
+    /// The notch just closed: a summary held with a done peek that still shows
+    /// is ready for the next open (a held limit card then waits for that peek);
+    /// else a held limit card opens the notch again; else news that waited for
+    /// the close (the model peek) may show. `HeldCards.afterClose` decides.
+    private func notchClosed() {
+        // A turn that ended under a limit card: its done peek (and summary) now.
+        if let waited = held.waitingDone(screen: heldScreen) { playDone(waited) }
+        var showingDone: FinishedTurn?
+        if case .done(let done)? = model.peek { showingDone = done }
+        let after = held.afterClose(showingDone: showingDone, screen: heldScreen, at: Date())
+        if let summary = after.summary { model.summary = summary }
+        switch after.next {
+        case .limitSoon: showHeldLimit()
+        case .modelPeeks: noteModelPeeks()
+        }
     }
 
     /// The first session whose model peek waits, if the notch can show it now.
@@ -1252,6 +1316,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             keysHeld = []
             // A model change seen while locked: now, or after the recap or key peek.
             noteModelPeeks()
+            // A limit card held while locked: now, or when the recap or key peek ends.
+            if model.peek == nil { showHeldLimit() }
         }
         let stuck = stuckWatch.active(at: Date())
         guard var digest = awayWatch.unlock(at: now, board: agents, stuck: stuck) else { return }
@@ -1345,15 +1411,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             saveAgentsSoon()
         }
         if peek.modelSession != nil { modelPeekShownAt = Date() }
+        // A held summary goes with the done peek this one replaces.
+        held.peekEnded()
         model.peek = peek
         finishedWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 self?.model.peek = nil
+                self?.held.peekEnded()
                 // Not opened in time: the summary goes with the peek.
                 if self?.model.expanded == false { self?.model.summary = nil }
-                // A model peek that waited behind this one shows now.
-                self?.noteModelPeeks()
+                // A held limit card that waited behind this one shows now (and the
+                // model peek after it); otherwise a model peek that waited shows now.
+                if self?.held.limits.isEmpty == false { self?.showHeldLimit() } else { self?.noteModelPeeks() }
             }
         }
         finishedWork = work
@@ -1378,6 +1448,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if decision != nil { agents.resolveApproval(session: request.sessionID) }
         publishAgents()
         notch.collapseIfAway()
+        heldAfterApproval()
+    }
+
+    /// An approval was answered or let go: a held "limit is back" card shows
+    /// once the notch is free (still open under the pointer: at its close).
+    /// The approval itself is untouched; this only runs after it is gone.
+    private func heldAfterApproval() {
+        if held.next(screen: heldScreen, at: Date()) == .limitSoon { showHeldLimit() }
     }
 
     /// The hook gave up (timed out, or Claude Code was interrupted).
@@ -1399,6 +1477,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         model.approvals.removeAll { $0.id == id }
         notch.collapseIfAway()
+        heldAfterApproval()
     }
 
     private func installHooks() {
