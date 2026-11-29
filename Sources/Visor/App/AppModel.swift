@@ -85,6 +85,8 @@ final class AppModel {
         didSet {
             guard !expanded && oldValue else { return }
             summary = nil; helpersOpen = nil; mcpOpen = false; harnessOpen = false; tipsExpanded = false; radarPlans = false
+            // A closed notch ends the hello for good: it never comes back on a later open.
+            endIntro("closed")
             collapsed?()
         }
     }
@@ -92,37 +94,47 @@ final class AppModel {
     @ObservationIgnored var collapsed: (() -> Void)?
     /// A turn that just finished, shown as its summary when the notch opens
     /// during its "done" peek.
-    var summary: FinishedTurn?
+    var summary: FinishedTurn? {
+        // A card taking the open panel ends the hello, like an approval.
+        didSet { if summary != nil { endIntro("summary") } }
+    }
     /// Opens a diff of the files a turn changed.
     var viewDiff: ((FinishedTurn) -> Void)?
     var tab: Tab = .agents
     /// Keeps the panel open regardless of the pointer (debug screenshots).
     var pinned = false
-    /// The hello is in the open notch: the first launch's until "Get started",
-    /// the short one (`welcomeBrief`) for a few seconds.
-    var welcome = false
+    /// The hello in the open notch after the intro (`IntroStage`): the first
+    /// launch's welcome until "Get started", the short hello for a few seconds.
+    /// Anything that takes the panel, a tab or the notch closing ends it for good.
+    var intro = IntroStage()
+    /// The hello is in the open notch (the welcome or the short hello).
+    var welcome: Bool { intro.isShowing }
     /// The short hello of every later launch: title and version, no button.
-    var welcomeBrief = false
-    /// Counts short hellos, so a timer only closes the one it was set for.
-    var helloCount = 0
-    /// The hello's title has come into focus (its entrance animation ran).
-    var welcomeSettled = false
+    var welcomeBrief: Bool { intro.showing == .hello }
+    /// This arrival's hello has come into focus (its entrance animation ran).
+    var welcomeSettled: Bool { intro.isSettled }
 
-    /// The short hello gives way (its time is up, a click, a tab). Unlike
-    /// `dismissWelcome` it leaves the panel open: the caller decides, so an
-    /// approval that arrived meanwhile stays up.
-    func endBriefHello() {
-        guard welcomeBrief else { return }
-        welcome = false
-        welcomeBrief = false
+    /// The hello gives way (an approval, a tab, a click, the notch closing).
+    /// Leaves the panel open: the caller decides, so an approval stays up.
+    /// Drops the pin only when the intro took it.
+    func endIntro(_ reason: String = "other") {
+        // Read first: a mutating call on the stored struct tells observers it
+        // changed even when nothing showed (every collapse, every approval).
+        guard intro.isShowing else { return }
+        intro.end()
         pinned = false
+        #if DEBUG
+        introLog?("end \(reason)")
+        #endif
     }
+    #if DEBUG
+    /// Debug builds: one line per intro step to intro-debug.log (AppDelegate).
+    @ObservationIgnored var introLog: ((String) -> Void)?
+    #endif
 
     /// "Get started": the hello goes and the notch closes.
     func dismissWelcome() {
-        welcome = false
-        welcomeBrief = false
-        pinned = false
+        endIntro("get started")
         expanded = false
     }
 
@@ -139,6 +151,8 @@ final class AppModel {
             var next: [UUID: ApprovalText] = [:]
             for request in approvals { next[request.id] = approvalText[request.id] ?? ApprovalText(request) }
             if Set(next.keys) != Set(approvalText.keys) { approvalText = next }
+            // An approval takes the panel: the hello under it is over, never shown again after.
+            if !approvals.isEmpty { endIntro("approval") }
         }
     }
     var approvalText: [UUID: ApprovalText] = [:]
@@ -147,7 +161,9 @@ final class AppModel {
     /// A few seconds of news in the closed notch: an agent finished, or a question was answered.
     var peek: Peek?
     /// A used-up limit that just reset: the open notch shows it for a few seconds.
-    var limitBack: LimitReturn?
+    var limitBack: LimitReturn? {
+        didSet { if limitBack != nil { endIntro("limit back") } }
+    }
     /// Newer releases of installed tools, shown in Usage until dismissed.
     var releaseOffers: [ReleaseUpdate] = []
     var dismissRelease: ((ReleaseUpdate) -> Void)?

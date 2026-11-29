@@ -10,6 +10,9 @@ import VisorCore
 @MainActor
 final class IntroController {
     private var window: NSWindow?
+    /// Counts plays: a replay takes over, so only the latest play opens the
+    /// notch and clears its own window.
+    private var plays = 0
     /// About 30% slower than the first cut, so each beat lands.
     /// The beats were timed on a 4.6 s timeline; the flight up to the notch
     /// (0.42 to 0.54 of it) gets 2 s longer, everything else keeps its pace.
@@ -45,6 +48,10 @@ final class IntroController {
 
     /// Plays on `screen`; `arrive` runs when the icon reaches the notch, to open it.
     func play(on screen: NSScreen, arrive: @escaping () -> Void) {
+        // A replay while one plays: the old window goes now, not left behind.
+        self.window?.orderOut(nil)
+        plays += 1
+        let play = plays
         let frame = screen.frame
         let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.level = .statusBar
@@ -167,10 +174,14 @@ final class IntroController {
                     times([0, 0.52, 0.75]), start: start + Double(i % 4) * 0.03)
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.seconds(Self.flight.to)) { arrive() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.seconds(Self.flight.to)) { [weak self] in
+            guard self?.plays == play else { return }
+            arrive()
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.8) { [weak self] in
-            self?.window?.orderOut(nil)
-            self?.window = nil
+            guard let self, self.plays == play else { return }
+            self.window?.orderOut(nil)
+            self.window = nil
         }
     }
 
@@ -201,6 +212,8 @@ struct WelcomeView: View {
 
     var body: some View {
         let settled = model.welcomeSettled
+        // What this arrival is, kept while it fades out (`welcomeBrief` is false by then).
+        let brief = model.intro.arrived == .hello
         VStack(spacing: CGFloat(DesignComponents.Welcome.gap)) {
             // A focus pull: the letters start wide apart and blurred, then drift
             // together as the blur clears.
@@ -214,7 +227,7 @@ struct WelcomeView: View {
             .blur(radius: settled ? 0 : 8)
             .opacity(settled ? 1 : 0)
             .animation(.timingCurve(0.2, 0.7, 0.2, 1, duration: 1.4), value: settled)
-            if model.welcomeBrief {
+            if brief {
                 Text(LocalBuild.helloLine)
                     .font(DS.font(.md)).foregroundStyle(Theme.textSecondary)
                     .overlay(alignment: .bottom) {
@@ -254,10 +267,19 @@ struct WelcomeView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             guard model.welcomeBrief else { return }
-            model.endBriefHello()
+            model.endIntro("click")
             if !model.showsCard { model.expanded = false }
         }
-        .onAppear { DispatchQueue.main.async { model.welcomeSettled = true } }
+        // Settles this arrival only: a replay gets a new view (NotchView keys it
+        // by arrival), so its words fade in again instead of staying dim.
+        .onAppear {
+            let arrival = model.intro.arrival
+            DispatchQueue.main.async {
+                // Only a real change writes the model (an old view's late call doesn't).
+                guard arrival == model.intro.arrival, !model.intro.isSettled else { return }
+                model.intro.settle(arrival: arrival)
+            }
+        }
     }
 }
 

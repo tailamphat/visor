@@ -681,7 +681,9 @@ struct ExpandedView: View {
                 if let approval = model.approvals.first {
                     ApprovalView(model: model, request: approval)
                 } else if model.welcome {
+                    // A new view per arrival, so a replayed intro runs its entrance again.
                     WelcomeView(model: model, room: layout.welcomeRoom)
+                        .id(model.intro.arrival)
                 } else if let summary = model.summary {
                     TurnSummaryView(model: model, turn: summary)
                 } else if let back = model.limitBack {
@@ -743,9 +745,9 @@ struct ExpandedView: View {
                 TabButton(tab: tab, selected: model.tab == tab && !model.showsCard, width: size.width,
                           help: tab == .agents ? (model.agentsOffice ? "Agents: the office. Click again for the list"
                                                                      : "Agents: the list. Click again for the office") : nil) {
-                    // A tab clicked during the short hello opens that tab.
-                    if model.welcomeBrief {
-                        model.endBriefHello()
+                    // A tab clicked during the welcome or the short hello opens that tab.
+                    if model.welcome {
+                        model.endIntro("tab")
                         model.tab = tab
                         return
                     }

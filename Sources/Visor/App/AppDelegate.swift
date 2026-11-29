@@ -21,6 +21,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var bar = BarService(model: model)
     private lazy var clipboard = ClipboardService(model: model)
     private let intro = IntroController()
+    #if DEBUG
+    /// When the app started, for the debug intro timeline.
+    private let launchUptime = ProcessInfo.processInfo.systemUptime
+    #endif
     private lazy var status = StatusService(model: model)
     private let radar = RadarService()
     private let approvalLog = ApprovalLogger()
@@ -178,27 +182,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The intro on the screen with the notch, then the hello in the open notch:
     /// the full welcome, or (`brief`) a short hello that closes by itself.
     private func playIntro(brief: Bool = false) {
-        guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return }
+        let notched = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 })
+        #if DEBUG
+        introLog("play \(brief ? "hello" : "welcome") notched screen \(notched != nil)")
+        #endif
+        guard let screen = notched ?? NSScreen.main else { return }
         intro.play(on: screen) { [weak self] in
             guard let self else { return }
-            self.model.welcomeSettled = false
-            self.model.welcomeBrief = brief
-            self.model.welcome = true
+            // Each arrival is new: its own view settles it, and its own timer ends it.
+            let arrival = self.model.intro.arrive(brief: brief)
             self.model.pinned = true
+            #if DEBUG
+            let wasOpen = self.model.expanded
+            #endif
             self.notch.expand()
+            #if DEBUG
+            self.introLog("arrive \(arrival) was open \(wasOpen) open \(self.model.expanded) card \(self.model.showsCard)")
+            #endif
             guard brief else { return }
-            self.model.helloCount += 1
-            let hello = self.model.helloCount
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.helloShown) { [weak self] in
                 MainActor.assumeIsolated {
-                    guard let self, self.model.welcomeBrief, self.model.helloCount == hello else { return }
-                    self.model.endBriefHello()
+                    guard let self, self.model.intro.timeUp(arrival: arrival) else { return }
+                    self.model.pinned = false
+                    #if DEBUG
+                    self.introLog("end time up \(arrival)")
+                    #endif
                     // Stays open for an approval or the pointer, like the "limit is back" card.
                     self.notch.collapseIfAway()
                 }
             }
         }
     }
+
+    /// Debug builds: the intro's timeline, seconds since launch, appended to
+    /// ~/Library/Logs/Visor/intro-debug.log (to trace a launch with no hello).
+    #if DEBUG
+    private func introLog(_ line: String) {
+        let log = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Visor/intro-debug.log")
+        try? FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let text = String(format: "%.2f pid %d %@\n", ProcessInfo.processInfo.systemUptime - launchUptime,
+                          ProcessInfo.processInfo.processIdentifier, line)
+        if let handle = try? FileHandle(forWritingTo: log) {
+            handle.seekToEndOfFile()
+            handle.write(Data(text.utf8))
+            try? handle.close()
+        } else {
+            try? Data(text.utf8).write(to: log)
+        }
+    }
+    #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
@@ -271,9 +303,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             MainActor.assumeIsolated { self?.unlockedScreen() }
         }
 
+        #if DEBUG
+        model.introLog = { [weak self] line in self?.introLog(line) }
+        #endif
         restoreAgents()
         // Every launch: the intro, then the full welcome the first time and a short hello after.
         let introKind = IntroGate.kind(seen: UserDefaults.standard.bool(forKey: "introShown"), environment: ProcessInfo.processInfo.environment)
+        #if DEBUG
+        introLog("launch \(introKind)")
+        #endif
         if introKind != .off {
             UserDefaults.standard.set(true, forKey: "introShown")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.playIntro(brief: introKind == .hello) }
@@ -926,6 +964,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // {"event":"_show","raw":{"tab":"usage"}} opens a tab; tab "none" collapses; "keyboard":true focuses the clipboard search; "accounts":true shows Connected accounts; "helpers":"<session id>" opens that session's subagents ("helperRow":"<helper id>" selects a row and logs its card's line count to helpers-debug.log); "office":true/false switches the Agents tab ("world":"galaxy" picks its world); "tokens":true/false the Usage tab ("page":"models" picks its view); "clipHover":n hovers a clipboard row; "mcp":true/false opens or closes the MCP server list; "xray":true/false the Harness list; "tips":true opens it and scrolls to it; "scrollEnd":true scrolls the Agents list to its last line.
         if message.event == "_show" {
             let tab = message.payload["tab"] as? String
+            // Like a tab click: a tab ends the hello.
+            if tab.flatMap(Tab.init(rawValue:)) != nil { model.endIntro("show") }
             model.pinned = tab != nil && tab != "none"
             if let tab = tab.flatMap(Tab.init(rawValue:)) { model.tab = tab; notch.expand() } else { model.expanded = false }
             if message.payload["keyboard"] as? Bool == true { model.focusClipSearch?() }

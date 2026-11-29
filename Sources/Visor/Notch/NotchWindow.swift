@@ -238,6 +238,8 @@ final class NotchController {
     /// Opens on a tab and takes the keyboard, without taking focus from your app
     /// (the panel is non-activating, so paste still lands where you were).
     func openWithKeyboard(_ tab: Tab) {
+        // Like a tab click: the hello gives way, so the keys reach the tab.
+        model.endIntro("keyboard")
         model.tab = tab
         expand()
         keyboardOpen = true
