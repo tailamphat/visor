@@ -1,6 +1,6 @@
 # Visor features
 
-Visor lives in the MacBook notch. Closed, the two sides of the notch show small signs: an agent waiting for you, a limit running low, the song playing. Hover the notch to open it: a panel with a header of tabs (Agents, Usage, Music on the left; Clipboard, Plugins and the agents' badge on the right). The [README](../README.md) has the short list; this page has the details.
+Visor lives in the MacBook notch. Closed, the two sides of the notch show small signs: an agent waiting for you, a limit running low, the song playing. Hover the notch to open it: a panel with a header of tabs (Agents, Usage, Music on the left; Clipboard, Plugins and the agents' badge on the right). The [README](../README.md) shows the featured ones; this page has every feature and its details. Visor is native Swift (AppKit + SwiftUI) with no web view; everything is event-driven, and looping animations run as Core Animation layers, so it uses ~0% CPU and ~50 MB at rest.
 
 Every feature below uses the same labels, in the same order. A label is left out when it has nothing to say.
 
@@ -66,7 +66,7 @@ The first-launch welcome (shown once; every later launch shows the short hello).
 - [Featured](#featured)
 - [Agents](#agents): [Sessions](#sessions), [Mode pill](#mode-pill), [Model pill](#model-pill), [Cache clock](#cache-clock), [Subagents](#subagents), [Approvals](#approvals), [Questions](#questions), [Office](#office), [Turn summary](#turn-summary), [Clash warning](#clash-warning), [Stuck warning](#stuck-warning), [While you were away](#while-you-were-away), [Limit handoff](#limit-handoff), [Key spotted](#key-spotted), [Provider status](#provider-status), [MCP servers](#mcp-servers), [Harness X-ray](#harness-x-ray), [Tips](#tips)
 - [Usage](#usage): [Limits](#limits), [Pace](#pace), [Spend](#spend), [Tokens](#tokens), [Connected accounts](#connected-accounts), [Release radar](#release-radar)
-- [Everyday](#everyday): [Clipboard](#clipboard), [Music](#music), [Keep awake](#keep-awake), [Hello](#hello)
+- [Everyday](#everyday): [Clipboard](#clipboard), [Music](#music), [Keep awake](#keep-awake), [Hello](#hello), [One look](#one-look)
 - [Plugins](#plugins)
 - [Closed notch signs](#closed-notch-signs)
 - [Menu bar settings](#menu-bar-settings)
@@ -370,6 +370,13 @@ Visor says hello each time it starts.
 - **What you see:** the intro plays, then the notch opens. The first launch shows the full welcome, a taller panel: "Hi, I'm Visor", the three pillars as one line each (the [Welcome](#welcome) wording), the trust line and **Get started**. Every later launch shows a short "Hi, I'm Visor" with the version.
 - **How to use:** on the first launch, click **Get started** (or press Return) to close the welcome. The short hello closes by itself after 3 seconds, or on a click.
 - **Good to know:** the short hello gives way to an approval, to the pointer over the notch and to a tab click.
+
+### One look
+
+Every tab looks like the same app.
+
+- **What you see:** buttons, badges, bars and text share one design system in every tab, and text on coloured buttons and badges stays readable (white on blue, red and green, black on light tints).
+- **Good to know:** plugins build their sections from the same pieces. Every colour, text step and component is on the [design system page](design-system.html).
 
 ## Plugins
 

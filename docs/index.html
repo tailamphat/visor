@@ -729,6 +729,13 @@
   .works { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin-top: 26px; font-size: 13.5px; color: var(--ink-3); }
   .works > span { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
   .works svg { width: 16px; height: 16px; }
+  /* The three pillars and the trust chips, named under the brew line (the Featured block in docs/features.md). */
+  .pillars { list-style: none; margin: 26px 0 0; padding: 18px 0 0; border-top: 1px solid var(--rule); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .pillars li { min-width: 0; }
+  .pillars h3 { font: 600 16px/1.3 var(--sans); margin: 0 0 4px; color: var(--ink); }
+  .pillars p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+  .trust { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .trust li { font: 500 12.5px/1.4 var(--sans); color: var(--ink-2); padding: 3px 10px; border-radius: 99px; border: 1px solid var(--rule); }
 
   /* The MacBook: a dark lid with a thin bezel, the wallpaper as its screen, the silver base under it.
      The Visor notch sits where the camera notch is, over the menu bar. */
@@ -758,6 +765,8 @@
   .cardx { position: relative; overflow: hidden; border-radius: 20px; background: #111112; color: #fff; padding: 20px; display: flex; flex-direction: column;
     gap: 6px; border: 1px solid rgba(255,255,255,.06); text-align: left; font: inherit; box-shadow: var(--frame-shadow); transition: transform .25s cubic-bezier(.3,.9,.3,1); }
   button.cardx { cursor: pointer; }
+  a.cardx { text-decoration: none; }
+  a.cardx:hover { transform: translateY(-4px); }
   button.cardx:hover { transform: translateY(-4px); }
   .cardx h3 { font: 600 17px/1.3 var(--sans); margin: auto 0 0; }
   .cardx p { margin: 0; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.7); }
@@ -793,35 +802,11 @@
   .vis pre b { color: #F0936C; font-weight: 500; }
   .vis .num { color: #fff; }
   .vis .num small { color: var(--v-text-secondary); }
-  .vis .row2 { display: flex; gap: 14px; align-items: center; }
-  .vis .row2 .cover { width: 44px; height: 44px; border-radius: 8px; }
-  /* Music: a little player lit by its own artwork, the clipboard beside it. */
-  .cardx.tunes { background: radial-gradient(circle at 12% 18%, rgba(246,180,143,.28), transparent 260px), radial-gradient(circle at 40% 70%, rgba(185,82,122,.35), transparent 320px), #111112; }
-  .duo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; margin-bottom: 14px; width: 100%; }
-  .player { display: flex; gap: 14px; align-items: center; min-width: 0; }
-  .alb { position: relative; flex: none; }
-  .alb .cover { width: 84px; height: 84px; border-radius: 12px; position: relative; }
-  .alb .glowc { position: absolute; inset: 6px -4px -10px; width: auto; height: auto; filter: blur(16px); opacity: .7; }
-  .pmeta { min-width: 0; flex: 1; }
-  .pmeta .title { display: flex; align-items: center; gap: 6px; }
-  .pmeta .title b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pmeta .src { font-size: 11.5px; color: var(--v-text-secondary); }
-  .prog { height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); margin-top: 10px; overflow: hidden; }
-  .prog i { display: block; width: 40%; height: 100%; background: #fff; border-radius: 2px; }
-  .times { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--v-text-muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
-  .ctl { display: flex; gap: 18px; align-items: center; justify-content: center; margin-top: 4px; }
-  .ctl svg { width: 14px; height: 14px; fill: #fff; }
-  .ctl .pp { width: 28px; height: 28px; border-radius: 50%; background: #F79A7E; display: grid; place-items: center; }
-  .ctl .pp svg { width: 11px; height: 11px; fill: #000; }
-  .clips { background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 10px; min-width: 0; }
-  .clips .kc { display: flex; gap: 3px; margin-bottom: 8px; }
-  .clips .kc kbd { margin: 0; min-width: 20px; text-align: center; }
-  .clips .cl { display: flex; align-items: center; gap: 7px; font-size: 11px; padding: 4px 7px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .clips .cl.mono { font-family: var(--mono); font-size: 10.5px; }
-  .clips .cl.sel { background: rgba(57,135,229,.3); }
-  .clips .cl i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
   .vis .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.08); font-size: 12px; margin: 0 6px 6px 0; }
   .vis .chip i { width: 7px; height: 7px; border-radius: 50%; }
+  .vis .strips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .vis .strip { position: relative; height: 40px; flex: 1 1 150px; min-width: 0; }
+  .vis .away-h { font: 600 12px var(--sf); color: var(--v-text-secondary); margin: 0 0 8px; }
 
 
   /* ---------- Tab-by-tab: one chapter per notch tab ---------- */
@@ -901,7 +886,7 @@
     .device .lid { padding: 7px 7px 10px; border-radius: 14px 14px 6px 6px; }
     .bento { grid-template-columns: 1fr; }
     .cardx.big, .cardx.span2 { grid-column: auto; }
-    .duo { grid-template-columns: 1fr; }
+    .pillars { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   }
 </style>
 </head>
@@ -1022,6 +1007,12 @@
   <p class="lede">You hand a task to Claude Code, switch to something else, and come back twenty minutes later to find it's been waiting for a yes since minute two. <b>Visor</b> fixes that. It turns the black strip at the top of your MacBook into a small control room for your AI agents: who's working, who needs you, and how much of your plan is left.</p>
   <div class="install"><code id="cmd">brew install --cask tailamphat/tap/visor</code><button class="copy" id="copy" type="button">Copy</button></div>
   <p class="small">Free and open source · macOS 14 or later · Apple Silicon and Intel · <a href="#install">Setup, step by step</a></p>
+  <ul class="pillars">
+    <li><h3>Say yes from the notch</h3><p>Approve a command without finding the terminal.</p></li>
+    <li><h3>Every agent at a glance</h3><p>Six agent CLIs: who's working, who needs you, what each just did.</p></li>
+    <li><h3>Know before you run out</h3><p>Every plan's limits and your pace, with the time left in the closed notch.</p></li>
+  </ul>
+  <ul class="trust" aria-label="Trust"><li>Stays on your Mac</li><li>No account</li><li>No AI inside</li><li>Keys shown only by kind</li><li>~0% CPU at rest</li><li>Open source</li></ul>
   <div class="works">Works with<span><svg><use href="#claude"/></svg>Claude Code</span><span><svg><use href="#copilot"/></svg>Copilot CLI</span><span><svg><use href="#agy"/></svg>Antigravity</span><span><svg style="color:var(--ink)"><use href="#opencode"/></svg>OpenCode</span><span><svg><use href="#codex"/></svg>Codex CLI</span><span><svg><use href="#gemini"/></svg>Gemini CLI</span></div>
 </div>
 <aside class="dock" aria-label="Visor on a MacBook"><div class="dock-in">
@@ -1263,62 +1254,41 @@
 <section class="why" id="why">
   <p class="eyebrow">Why people keep it on</p>
   <h2>Everything your agents need from you, in the one place you always look</h2>
-  <p>Hover the notch and it opens. Click any card and it opens in the MacBook beside you.</p>
+  <p>Hover the notch and it opens. Click a card to open it in the MacBook beside you, or to read more.</p>
   <div class="bento">
+    <a class="cardx span2" href="https://github.com/tailamphat/visor/blob/main/docs/features.md#while-you-were-away">
+      <div class="vis"><p class="away-h">While you were away · 42 min</p><span class="chip"><i style="background:var(--v-warning)"></i>api waits for a yes</span><span class="chip"><i style="background:var(--v-stuck)"></i>web-shop got stuck</span><span class="chip"><i style="background:var(--v-good)"></i>docs finished</span></div>
+      <h3>While you were away</h3><p>Unlock and one card says who waits, who got stuck and what finished.</p><span class="go">Read more →</span>
+    </a>
+    <button class="cardx" type="button" data-show="stuck">
+      <div class="vis strips">
+        <div class="strip"><div class="mini"><span class="bdg"><svg><use href="#claude"/></svg><span class="b x"><svg><use href="#retry"/></svg></span></span><span class="hw"></span><span class="pk" style="color:var(--v-text-secondary)">failed 3x</span></div></div>
+        <div class="strip"><div class="mini"><span style="display:flex;align-items:center;gap:4px"><svg><use href="#claude"/></svg><span class="cbadge" style="width:13px;height:13px;font-size:8.5px">⇄</span><svg><use href="#copilot"/></svg></span><span class="hw"></span><span class="pk" style="color:var(--v-text-secondary)">same file</span></div></div>
+      </div>
+      <h3>Stuck and clash warnings</h3><p>A peek when an agent repeats a failing call, or two edit one file.</p><span class="go">See it →</span>
+    </button>
+    <button class="cardx" type="button" data-show="handoff">
+      <div class="vis strips"><div class="strip"><div class="mini" style="width:190px"><span class="bdg"><svg><use href="#claude"/></svg><span class="b h"><svg><use href="#handoff"/></svg></span></span><span class="hw"></span><span class="pk" style="color:var(--v-text-secondary)">Copilot CLI has room</span></div></div></div>
+      <h3>Limit handoff</h3><p>When Claude is nearly out, see who has room and copy a handoff note.</p><span class="go">See it →</span>
+    </button>
+    <button class="cardx" type="button" data-show="tokens">
+      <div class="vis"><div class="big">1.84B<small>tokens</small></div><div class="bars"><i style="height:40%"></i><i style="height:65%"></i><i style="height:30%"></i><i style="height:85%"></i><i style="height:55%"></i><i style="height:100%"></i><i style="height:70%"></i></div></div>
+      <h3>Every token, counted</h3><p>Six tools, one chart, by model and day.</p><span class="go">See Tokens →</span>
+    </button>
+    <a class="cardx" href="https://github.com/tailamphat/visor/blob/main/docs/features.md#key-spotted">
+      <div class="vis strips"><div class="strip"><div class="mini" style="width:200px"><svg><use href="#claude"/></svg><span class="hw"></span><span class="pk" style="color:var(--v-warning)">GitHub token in a prompt</span></div></div></div>
+      <h3>Key spotted</h3><p>A peek when something shaped like a key shows up in a prompt, a command or a file, named only by its kind.</p><span class="go">Read more →</span>
+    </a>
     <button class="cardx big" type="button" data-show="office">
       <div class="cyc">
         <img data-world="studio" src="assets/office-studio.png" width="436" height="298" alt="The Night Studio office: little people at wooden tables, at the terminal, the bookshelf and the web hologram, resting on the sofa.">
         <img data-world="galaxy" src="assets/office-galaxy.png" width="436" height="298" alt="The Galaxy office: a hangar with film characters at the tables and a holo-table for breaks." hidden>
         <img data-world="starfleet" src="assets/office-starfleet.png" width="436" height="298" alt="The Starfleet office: a starship deck with film characters at the consoles and a card table for breaks." hidden>
       </div>
-      <div class="cap2"><h3>Watch your agents work</h3>
-      <p>Each session is a little person at work in a cozy night studio, a Galaxy hangar or a Starfleet deck. They walk to the terminal, the bookshelf and the web, and wait at your desk when they need you.</p>
+      <div class="cap2"><h3>The Office</h3>
+      <p>Watch your sessions at work in a night studio, a hangar or a starship.</p>
       <span class="wdots"><span data-world="studio" class="on">Night Studio</span><span data-world="galaxy">Galaxy</span><span data-world="starfleet">Starfleet</span></span></div>
     </button>
-    <button class="cardx" type="button" data-show="approval">
-      <div class="vis"><div class="cmd"><span>$</span>git push origin fix/checkout</div><div class="keys"><span><kbd>↩</kbd>allow</span><span><kbd>A</kbd>always</span><span><kbd>esc</kbd>deny</span></div></div>
-      <h3>Say yes from the notch</h3><p>Approve a command without finding the terminal.</p><span class="go">Try it →</span>
-    </button>
-    <button class="cardx" type="button" data-show="usage">
-      <div class="vis"><div class="meter" style="margin:0"><div class="top"><span>Premium requests</span><b>13% <small>left</small></b></div><div class="bar"><i class="warn" style="width:87%"></i></div><div class="cap"><span class="hot">Runs out ~Sat 14 Nov</span></div></div></div>
-      <h3>Know you'll run out first</h3><p>Every plan's limits, and when your pace empties them.</p><span class="go">See Usage →</span>
-    </button>
-    <button class="cardx" type="button" data-show="tokens">
-      <div class="vis"><div class="big">1.84B<small>tokens</small></div><div class="bars"><i style="height:40%"></i><i style="height:65%"></i><i style="height:30%"></i><i style="height:85%"></i><i style="height:55%"></i><i style="height:100%"></i><i style="height:70%"></i></div></div>
-      <h3>Every token, counted</h3><p>Six tools, one chart, by model.</p><span class="go">See Tokens →</span>
-    </button>
-    <button class="cardx" type="button" data-show="plugins">
-      <div class="vis"><span class="chip"><i style="background:#E5534B"></i>CI failed on main</span><span class="chip"><i style="background:var(--v-accent)"></i>#482 needs review</span></div>
-      <h3>Teach it anything</h3><p>Plugins are a few lines of Lua. GitHub ships built in.</p><span class="go">See Plugins →</span>
-    </button>
-    <button class="cardx span2 tunes" type="button" data-show="music">
-      <div class="vis duo">
-        <div class="player">
-          <div class="alb"><div class="cover glowc" aria-hidden="true"></div><div class="cover" role="img" aria-label="Album artwork"></div></div>
-          <div class="pmeta">
-            <div class="title"><b>Lo-fi for Focus</b><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
-            <div class="src">Zen · YouTube Music</div>
-            <div class="prog"><i></i></div><div class="times"><span>1:42</span><span>-2:31</span></div>
-            <div class="ctl" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 3v10L1 8zM15 3v10L8 8z"/></svg><span class="pp"><svg viewBox="0 0 12 12"><rect x="2" y="1" width="3" height="10" rx="1"/><rect x="7" y="1" width="3" height="10" rx="1"/></svg></span><svg viewBox="0 0 16 16"><path d="M1 3v10l7-5zM8 3v10l7-5z"/></svg></div>
-          </div>
-        </div>
-        <div class="clips">
-          <div class="kc"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>V</kbd></div>
-          <div class="cl mono sel">brew upgrade --cask visor</div>
-          <div class="cl"><i style="background:var(--v-accent)"></i>#3987E5</div>
-          <div class="cl">github.com/tailamphat/visor</div>
-        </div>
-      </div>
-      <h3>Your music and clipboard, a hover away</h3><p>Spotify, Apple Music or any browser tab: play, pause and skip from the notch. And everything you copied today, one shortcut away.</p><span class="go">See Music →</span>
-    </button>
-    <div class="cardx">
-      <div class="vis"><div class="num" style="font:400 44px/1 var(--serif)">~0<small style="font:500 14px var(--sans);margin-left:4px">% CPU</small></div></div>
-      <h3>Light as air</h3><p>Native Swift, event driven, ~50 MB. A 2 MB download.</p>
-    </div>
-    <div class="cardx">
-      <div class="vis"><span class="chip">No server</span><span class="chip">No account</span><span class="chip">No analytics</span></div>
-      <h3>Free, open, private</h3><p>Open source, and your data never leaves your Mac.</p>
-    </div>
   </div>
 </section>
 
@@ -1358,6 +1328,22 @@
     <p class="cl">Who is working, who needs you, and what they did. Approvals, finished turns, helpers and clashes all land here, as a list or an office.</p>
   </section>
 
+  <section class="feat" data-panel="approval">
+  <div class="f-text">
+    <h2>Say yes without leaving what you're doing</h2>
+    <p>When Claude Code or Copilot CLI asks to run something, the notch opens with who's asking, in which project, and the exact command. Deny and Allow sit side by side; "Always allow", with its rule in view, is a quiet link underneath, so you choose it on purpose. With the pointer over the card, Return allows, A always allows and Esc denies. Visor only takes the keyboard while the pointer is there, so your typing never goes astray. "Always" is named after the real command, so you know exactly what you're agreeing to, and a rule for <code>ls</code> never sneaks <code>ls; rm -rf build</code> through.</p>
+    <div class="avail"><svg><use href="#claude"/></svg><svg><use href="#copilot"/></svg>Claude Code and Copilot CLI. Copilot's "Always" rules are kept per project.</div>
+    <button class="peek" type="button" data-show="approval">Show an approval in the MacBook →</button>
+  </div>
+  <div class="f-media">
+    <figure class="dup">
+      <div class="shot"><svg class="scene" aria-hidden="true" preserveAspectRatio="xMidYMid slice" viewBox="0 0 600 300"><use href="#sc-desert"/></svg><div class="np" style="max-width:520px"><div class="glow"></div>
+        <div class="apv"><div class="apv-who"><span class="apv-icon"><svg><use href="#claude"/></svg></span><b>Claude Code</b><span>in web-shop · Ghostty</span></div><div class="apv-ask"><b>wants to run a command</b><span>· ship the checkout fix</span></div><div class="apv-cmd"><span>$ </span>git push origin fix/checkout</div><div class="apv-btns"><span class="apv-btn deny"><i>✕</i>Deny<kbd>esc</kbd></span><span class="apv-btn allow"><i>✓</i>Allow<kbd>↩</kbd></span></div><div class="apv-always"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 7.2A5 5 0 0 1 12.1 4.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M13.3 2.4v3.6H9.7z" fill="currentColor"/><path d="M13 8.8A5 5 0 0 1 3.9 11.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M2.7 13.6V10h3.6z" fill="currentColor"/></svg><span>Always allow</span><code>git push</code><kbd>A</kbd></div></div>
+      </div></div>
+    </figure>
+  </div>
+  </section>
+
   <section class="feat" data-panel="agents">
   <div class="f-text">
     <h2>Every agent, in one list</h2>
@@ -1379,25 +1365,9 @@
   </div>
   </section>
 
-  <section class="feat" data-panel="approval">
-  <div class="f-text">
-    <h2>Say yes without leaving what you're doing</h2>
-    <p>When Claude Code or Copilot CLI asks to run something, the notch opens with who's asking, in which project, and the exact command. Deny and Allow sit side by side; "Always allow", with its rule in view, is a quiet link underneath, so you choose it on purpose. With the pointer over the card, Return allows, A always allows and Esc denies. Visor only takes the keyboard while the pointer is there, so your typing never goes astray. "Always" is named after the real command, so you know exactly what you're agreeing to, and a rule for <code>ls</code> never sneaks <code>ls; rm -rf build</code> through.</p>
-    <div class="avail"><svg><use href="#claude"/></svg><svg><use href="#copilot"/></svg>Claude Code and Copilot CLI. Copilot's "Always" rules are kept per project.</div>
-    <button class="peek" type="button" data-show="approval">Show an approval in the MacBook →</button>
-  </div>
-  <div class="f-media">
-    <figure class="dup">
-      <div class="shot"><svg class="scene" aria-hidden="true" preserveAspectRatio="xMidYMid slice" viewBox="0 0 600 300"><use href="#sc-desert"/></svg><div class="np" style="max-width:520px"><div class="glow"></div>
-        <div class="apv"><div class="apv-who"><span class="apv-icon"><svg><use href="#claude"/></svg></span><b>Claude Code</b><span>in web-shop · Ghostty</span></div><div class="apv-ask"><b>wants to run a command</b><span>· ship the checkout fix</span></div><div class="apv-cmd"><span>$ </span>git push origin fix/checkout</div><div class="apv-btns"><span class="apv-btn deny"><i>✕</i>Deny<kbd>esc</kbd></span><span class="apv-btn allow"><i>✓</i>Allow<kbd>↩</kbd></span></div><div class="apv-always"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 7.2A5 5 0 0 1 12.1 4.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M13.3 2.4v3.6H9.7z" fill="currentColor"/><path d="M13 8.8A5 5 0 0 1 3.9 11.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M2.7 13.6V10h3.6z" fill="currentColor"/></svg><span>Always allow</span><code>git push</code><kbd>A</kbd></div></div>
-      </div></div>
-    </figure>
-  </div>
-  </section>
-
   <section class="feat" data-panel="summary" data-play>
   <div class="f-text">
-    <h2>See what it did while you were away</h2>
+    <h2>See what it just did</h2>
     <p>An agent finishes and the notch shows its mark with a green check. Open the notch while the check is there and you get the turn in one card: how long it took, how many files it changed, lines added and removed, how many commands it ran, and whether its tests passed or failed, read from the test run's own output. The first few files are listed by name.</p>
     <p><b>Open in Terminal</b> takes you back to the agent; <b>View diff</b> opens a <code>git diff</code> of those files, new ones included, in your text editor. Visor counts it all from the events it already gets, so there's nothing to set up, and the card never replaces a panel you already had open.</p>
     <div class="avail"><svg><use href="#claude"/></svg><svg><use href="#copilot"/></svg><svg><use href="#agy"/></svg>Any agent Visor hears from.</div>
@@ -1725,7 +1695,7 @@ end)</pre>
   <section id="new" class="feat">
   <div class="f-text">
     <h2>What else is new</h2>
-    <p>Small things that add up, since Visor 0.4.</p>
+    <p>From the last two releases, 0.11 and 0.10. Older changes are in the <a href="https://github.com/tailamphat/visor/releases">release notes</a>.</p>
   </div>
   <div class="f-media">
     <ul class="more">
@@ -1738,33 +1708,6 @@ end)</pre>
       <li><h3>A design system page</h3><p>Every colour, text step and piece Visor uses, on one interactive page: the <a href="design-system.html">design system page</a>.</p></li>
       <li><h3>Hello at every launch</h3><p>The intro now plays each time Visor starts. After the first welcome, it's a short hello: "Hi, I'm Visor" and the version under it. It closes by itself after three seconds, or on a click.</p></li>
       <li><h3>Approvals stay put, and leave a log</h3><p>An approval card stays until its own call is done, even while the agent's subagents keep working. Each answer is logged to <code>~/Library/Logs/Visor/approvals.log</code>: agent, project folder, tool and outcome, never the command.</p></li>
-      <li><h3>Local builds say so</h3><p>A Visor you built yourself calls itself "Visor (local build)" in About and the menu, with the commit, so you never mistake it for the release.</p></li>
-      <li><h3>Update stays readable</h3><p>While a tool updates in Terminal, its version stays in view on the radar card.</p></li>
-      <li><h3>What your agent just did</h3><p>Open the notch during a finished turn's green check: how long it took, files changed, lines added and removed, commands run and whether its tests passed, with Open in Terminal and View diff.</p></li>
-      <li><h3>Helpers in view</h3><p>When Claude Code starts subagents, its card says how many it waits on, and a ⑂ button lists what each one is doing.</p></li>
-      <li><h3>Two agents, one file</h3><p>When two agents edit the same file within ten minutes, the notch peeks with both marks and "same file", and the Agents tab names the file and outlines both sessions.</p></li>
-      <li><h3>Is it them or you?</h3><p>Incidents on the Claude and GitHub status pages peek once, put a dot on the tool's mark, and show a line in Usage with a link.</p></li>
-      <li><h3>Always, on purpose</h3><p>The approval card is the same width as every panel: Deny and Allow in the centre, and "Always allow" a quiet link under them with its rule in view.</p></li>
-      <li><h3>A dozen agents, still calm</h3><p>Past eight sessions the Agents list shows who needs you and the busiest and counts the rest, the office counts extra people on each table's label, and the header badge reads 9+.</p></li>
-      <li><h3>One header, balanced around the camera</h3><p>Every panel now has the same header: Agents, Usage and Music left of the camera; Clipboard, Plugins and your agents right of it. The panel stays put as you switch tabs, and the Usage gear moved into its own bar.</p></li>
-      <li><h3>Now Playing, snug around the camera</h3><p>Music gets a narrow panel, just wide enough for the header, with the artwork beside the title and controls.</p></li>
-      <li><h3>Room between tools</h3><p>In the Usage tab, each tool gets more space before the next, so Claude, Copilot, Antigravity and OpenCode each read as their own group, headed by their mark and name.</p></li>
-      <li><h3>Pin from the clipboard</h3><p>Hover an item for a pin next to ✕. Pinned items keep a small green pin and survive Clear and the 200-item / 30-day cleanup. Hovering down the list is smoother too.</p></li>
-      <li><h3>Copilot from your editor, no <code>gh</code> needed</h3><p>Signed in to Copilot in JetBrains, Neovim or Xcode? The Usage tab now reads that sign-in, so you no longer need to install <code>gh</code> and log in. (VS Code keeps its sign-in to itself, so VS Code-only users still need <code>gh auth login</code>.)</p></li>
-      <li><h3>Your tools, in your order</h3><p>Drag a tool by its handle under Connected accounts (the gear on Usage) to move it up or down. The Usage tab and the closed notch follow.</p></li>
-      <li><h3>Says why Copilot is missing</h3><p>When an account can't be read, Connected accounts now says why, per account: no sign-in found, GitHub refused it, or GitHub couldn't be reached. Plans without premium requests, like Copilot Free, show their chat and completions limits.</p></li>
-      <li><h3>Only the tools you have</h3><p>Tools that aren't on your Mac stay out of the Usage tab and the notch. With only Copilot or Antigravity, the limits use the whole width.</p></li>
-      <li><h3>Play means play, even in a background tab</h3><p>Dia freezes background tabs, so pressing play in the notch used to stay silent until you opened the YouTube tab. Now Visor shows the tab for a moment until the sound starts, then puts you back where you were.</p></li>
-      <li><h3>Switch Copilot accounts, no restart</h3><p>Change the active account with <code>gh auth switch</code> or in Copilot CLI and the Usage tab follows within two minutes, or at once when you open it.</p></li>
-      <li><h3>About Visor</h3><p>The menu bar menu now opens an About panel with the version, and links to this site, GitHub and a new issue.</p></li>
-      <li><h3>No more "playing" in silence</h3><p>A YouTube tab the browser hadn't loaded yet no longer shows as playing in the notch.</p></li>
-      <li><h3>Done, with a check on top</h3><p>A finished turn now shows the agent's mark with a small green check, just like the "?" and "!" badges. The project and how long it took are on hover.</p></li>
-      <li><h3>Agents remember where they were</h3><p>Visor used to forget your running sessions when it restarted, so the list said "No agents running" until each one did something. Now they're right where you left them.</p></li>
-      <li><h3>Your plan, as it is today</h3><p>Upgraded from Pro to Max? The plan name now comes from your account, not from when Claude Code last signed in.</p></li>
-      <li><h3>"Waiting for your reply" only when it is</h3><p>An agent that finishes with a plain answer no longer shows a blue "?" a minute later. Only a turn that ended with a question does.</p></li>
-      <li><h3>The same breathing room everywhere</h3><p>Every icon in the closed notch sits the same distance from the notch and from the edge, whatever it shows. Music next to busy agents is now a small badge on the artwork.</p></li>
-      <li><h3>One switch for approvals</h3><p><b>Approvals in the Notch</b> in the menu now covers Claude Code and Copilot CLI alike. Turn it off and each agent asks in its own terminal. Agents are ticks in the menu, so each connects on its own.</p></li>
-      <li><h3>A cleaner close</h3><p>Moving away quickly could leave a line of text hanging below the notch for a moment. Not anymore.</p></li>
     </ul>
   </div>
   </section>

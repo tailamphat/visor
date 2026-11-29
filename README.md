@@ -12,49 +12,21 @@ A small, fast macOS notch app for people who work with AI agents. Hover the notc
 
 **Website:** https://tailamphat.github.io/visor/ (try the notch in your browser).
 
-Native Swift (AppKit + SwiftUI), no web view. Everything is event-driven, and looping animations run as Core Animation layers, so Visor uses ~0% CPU and ~50 MB at rest.
-
-## Features
-
-Short list below; [docs/features.md](docs/features.md) has the full details of each feature.
-
-### Agents
-
-- **Sessions**: every running Claude Code, Copilot CLI and Antigravity CLI session, grouped by agent, with what it's doing now ("Bash: npm test") and which are waiting for you or done. Codex CLI, OpenCode and Gemini CLI sessions show too, read from their own files (no hooks, no approvals).
-  - Context ring around each Claude Code session's icon, amber with the percent from 80%.
-  - Cost so far on each Claude Code session's card, at API prices.
-  - Subagents: "Waiting on 3 helpers" and a list of each helper's task, type and current tool.
-- **MCP**: one line under the sessions ("MCP 4 · figma failed 3x in web-shop") opens a list of every MCP server, the agents that use it, its state and its most called tools.
-- **Approvals**: Allow / Deny / Always allow from the notch (Return / A / Esc). Claude Code and Copilot CLI.
-- **Questions**: when Claude Code asks a multiple-choice question, a blue "?" shows; click the row to jump to its terminal.
-- **Office**: the Agents tab as a room where each session is a little person at work. Worlds: Night Studio, Galaxy (Star Wars) and Starfleet (Star Trek).
-- **Turn summary**: when an agent finishes, open the notch for time taken, files changed, lines, commands, tests, and View diff.
-- **Clash warning**: the notch peeks when two agents edit the same file within ten minutes.
-- **Provider status**: Claude and GitHub incidents show as a peek and a red or amber dot.
-- **Stuck warning**: the notch peeks when a hook agent repeats the same failing call, and the Agents tab shows a "Stuck?" card with Ignore and Open.
-- **Limit handoff**: when a Claude limit runs out within the hour, the Agents tab shows which other agents have room and a button that copies a handoff note.
-- **Release radar**: when an AI tool on your Mac (Claude Code, Copilot CLI, Codex CLI, Gemini CLI, OpenCode) has a newer release, a peek shows once and a "What's new" card with the top changes stays in Usage until you dismiss it. Checked every 6 hours.
-
-### Usage
-
-| Item | Shows | For |
+| **Say yes from the notch** | **Every agent at a glance** | **Know before you run out** |
 |---|---|---|
-| **Limits** | % used, reset time, pace ("Runs out in ~1h 15m"); time left in the closed notch when under an hour | Claude, Copilot (every `gh` account, `*.ghe.com` included), OpenCode Go, Antigravity |
-| **Spend** | Cost at API prices: today, 7 days, 30 days | Claude Code, OpenCode |
-| **Tokens** | Tokens by model and day, kept in `tokens.json` | Claude Code, Copilot CLI, OpenCode, Antigravity CLI, Codex CLI, Gemini CLI |
-| **Connected accounts** | Sign-in status per tool, a button to fix it, hide and reorder | All of the above |
+| Allow, deny or always allow, with Return / A / Esc. | Claude Code, Copilot, Codex, Gemini, OpenCode, Antigravity. | Limits, pace and spend; time left in the closed notch. |
 
-### Everyday
+**Also**
 
-- **Clipboard**: everything you copy, newest first. ⌘⇧V opens it from anywhere; search, pin, paste. Secrets from password managers are never kept, and history stays on this Mac.
-- **Music**: what Spotify, Apple Music or a browser tab is playing, with artwork, progress and controls. Any browser with the **Visor Media** extension.
-- **Keep awake**: the cup in the Agents tab keeps your Mac from sleeping. On, Auto (only while an agent works) or Off.
-- **One look**: every tab uses one design system, and text on coloured buttons and badges stays readable. See the [design system page](docs/design-system.html).
-- **Hello**: the notch says hi at every launch: a full welcome the first time, then a short "Hi, I'm Visor" with the version that closes after 3 seconds.
+| | |
+|---|---|
+| **While you were away**: one card on unlock | **Stuck and clash**: a peek before it costs you |
+| **Limit handoff**: who has room, and a note | **Every token**: six tools, one chart |
+| **Key spotted**: a peek, named only by kind | **The Office**: your sessions at work |
 
-### Plugins
+Stays on your Mac. No account, no AI inside, keys shown only by kind, ~0% CPU at rest.
 
-- **Plugins**: small Lua files that add a section, a badge or a peek to the notch. Plugins can build a section from Visor's own banners, badges, headers and buttons, so they look like part of Visor. Three examples ship in [`Plugins/`](Plugins): **github** (failed Actions runs and PRs waiting for your review), **focus** (a focus timer) and **hello**. See [Writing Visor plugins](docs/plugins.md).
+All 30+ features: [docs/features.md](docs/features.md)
 
 ## Requirements
 
