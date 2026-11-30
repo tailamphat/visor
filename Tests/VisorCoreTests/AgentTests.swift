@@ -161,7 +161,9 @@ struct AgentBoardTests {
         expectTrue(board.takeModePeek(id: "s1"))
     }
 
-    /// Redacting costs well under a millisecond on the main thread, even for a 64 KB prompt.
+    /// Redacting costs a small part of a 16 ms frame on the main thread, even for a 64 KB prompt.
+    /// About 0.35 ms on an M-series Mac; CI's shared runners measured 1 to 2 ms, so the limit
+    /// is 5 ms: it still catches a regex that goes quadratic, without failing on a slow runner.
     @Test func redactingIsCheap() {
         let withKey = KeyFixture.githubClassic() + " " + String(repeating: "abc def 0123 ", count: 5_000)
         let without = String(repeating: "abc def 0123 ", count: 5_000)
@@ -176,7 +178,7 @@ struct AgentBoardTests {
             }
             each = min(each, Date().timeIntervalSince(start) / 60)
         }
-        expectTrue(each < 0.001, "took \(each) s")
+        expectTrue(each < 0.005, "took \(each) s")
     }
 }
 
