@@ -3,6 +3,35 @@
     <channel>
         <title>Visor</title>
         <item>
+            <title>0.12.0</title>
+            <pubDate>Mon, 30 Nov 2026 08:31:28 +0700</pubDate>
+            <link>https://tailamphat.github.io/visor/</link>
+            <sparkle:version>303</sparkle:version>
+            <sparkle:shortVersionString>0.12.0</sparkle:shortVersionString>
+            <description><![CDATA[<h3>New</h3>
+<ul>
+<li>See every helper (subagent) an agent starts: "Waiting on 3 helpers" on the card, a count in the closed notch, and a trace with one bar per helper, the critical path, failures and each helper's cost. Click a row for its details.</li>
+<li>Harness X-ray: how many tokens a Claude Code session spends before your first word, split by system, tools, MCP servers, skills and instructions, with tips to trim it (unused MCP servers, heavy instruction files, a cache that keeps going cold).</li>
+<li>Cache clock: a finished Claude Code card shows how long its cache stays warm, or what the next reply will cost to re-read once it has gone cold.</li>
+<li>Model and mode pills on agent cards: which model a session uses (and a peek when it switches), and whether it runs in plan mode, auto-edit or with permissions off.</li>
+<li>While you were away: after unlocking your Mac, one peek and a card sum up what changed: who waits on you, Stuck warnings and finished turns.</li>
+<li>Key spotted: when an API key or token lands in a prompt, a command or a file, Visor warns you and names only its kind, never the key.</li>
+<li>Codex sessions show their model.</li>
+<li>A new first-launch welcome shows what Visor is for.</li>
+<li>Builds you make yourself get a blueprint icon and look, so you can tell them from the release.</li>
+</ul>
+<h3>Fixes</h3>
+<ul>
+<li>Limit cards that arrive while the notch is open are no longer lost.</li>
+<li>The welcome ends cleanly when interrupted, and replaying it never shows a blank notch.</li>
+<li>MCP server names that look like keys are hidden in the Agents tab.</li>
+<li>Keys in subagent prompts are spotted too.</li>
+<li>The agents list folds to fit the notch, and the model and cost stay first on a card's line.</li>
+</ul>]]></description>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/tailamphat/visor/releases/download/v0.12.0/Visor-0.12.0.zip" length="11607628" type="application/octet-stream" sparkle:edSignature="FadVuHDezGfpG/xfUgJjKgMdWAX8ptWGgh46fFTTJV8M0n7aQ277IGCs5DijBK5nf1C50FHAuSusizM+p3xPAA=="/>
+        </item>
+        <item>
             <title>0.11.0</title>
             <pubDate>Tue, 24 Nov 2026 11:06:18 +0700</pubDate>
             <link>https://tailamphat.github.io/visor/</link>
@@ -44,20 +73,6 @@
 </ul>]]></description>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/tailamphat/visor/releases/download/v0.10.0/Visor-0.10.0.zip" length="8278004" type="application/octet-stream" sparkle:edSignature="OnpWnfG0G/Jxqa1LyQB18M+nzok9xPeNOvqvnB47iSrVhVYEj8+e3ft/brsB1OV+MbUQfHgZJYJ/p+KcUaQ5Dw=="/>
-        </item>
-        <item>
-            <title>0.9.1</title>
-            <pubDate>Mon, 23 Nov 2026 12:44:37 +0700</pubDate>
-            <link>https://tailamphat.github.io/visor/</link>
-            <sparkle:version>221</sparkle:version>
-            <sparkle:shortVersionString>0.9.1</sparkle:shortVersionString>
-            <description><![CDATA[<h3>Fixes</h3>
-<ul>
-<li>A release card now clears by itself once the tool is updated, from its Update button or your own terminal: it shows "Updated" for a moment, then goes. Cards for tools updated while Visor was closed clear at launch.</li>
-<li>Tools installed from a Homebrew tap other than Homebrew core no longer get an update card they can't use.</li>
-</ul>]]></description>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/tailamphat/visor/releases/download/v0.9.1/Visor-0.9.1.zip" length="8211121" type="application/octet-stream" sparkle:edSignature="zZRhGZmJOMZQfMnRumsp1D6iYAtLdPD2bE4Nm/JgojZQqyhnMnrk6bwgf3VUFtUkrhDjWuBzIMzZ6X1MribACA=="/>
         </item>
     </channel>
 </rss>
